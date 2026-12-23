@@ -1,31 +1,156 @@
-const $ = s => document.querySelector(s);
-const cv = $('#game'), c = cv.getContext('2d');
-const pick = a => a[Math.random()*a.length|0];
-function move(a, speed, dt) {
-  const dx = a.tx - a.x, dy = a.ty - a.y, d = Math.hypot(dx, dy), s = speed*dt;
-  if (d <= s) { a.x = a.tx; a.y = a.ty; return true; }
-  a.x += dx/d*s; a.y += dy/d*s; a.step = (a.step||0) + dt*12; return false;
+export function isoToScreen(x, y, originX, originY, tileW = 64, tileH = 32) {
+  return {
+    sx: originX + (x - y) * (tileW / 2),
+    sy: originY + (x + y) * (tileH / 2)
+  };
 }
 
-function rect(x,y,w,h,color,r=10) { c.fillStyle = color; c.beginPath(); c.roundRect(x,y,w,h,r); c.fill(); }
-function circle(x,y,r,color) { c.fillStyle = color; c.beginPath(); c.arc(x,y,r,0,7); c.fill(); }
-function text(t,x,y,size=14,color='#3b2417') { c.fillStyle = color; c.font = `800 ${size}px 'Baloo 2',sans-serif`; c.textAlign = 'center'; c.fillText(t,x,y); }
-function grad(y0,y1,a,b) { const g = c.createLinearGradient(0,y0,0,y1); g.addColorStop(0,a); g.addColorStop(1,b); return g; }
-function person(a, shirt, chef) {
-  const {x,y} = a, s = Math.sin(a.step||0)*5, girl = ['#d6457a','#8e5bd0','#2f9e55'].includes(shirt);
-  const limb = (x1,y1,x2,y2,col,w) => { c.strokeStyle = col; c.lineWidth = w; c.lineCap = 'round'; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); };
-  const oval = (px,py,rx,ry,col) => { c.fillStyle = col; c.beginPath(); c.ellipse(px,py,rx,ry,0,0,7); c.fill(); };
-  oval(x,y+35,22,7,'#0004');
-  if (girl) rect(x-18,y-52,36,46,'#2b1710',16);
-  limb(x-7,y+6,x-8,y+30+s*.6,'#2d3a5c',10); limb(x+7,y+6,x+8,y+30-s*.6,'#2d3a5c',10);
-  oval(x-9,y+33+s*.6,8,4,'#f4f4f4'); oval(x+9,y+33-s*.6,8,4,'#f4f4f4');
-  limb(x-15,y-13,x-21,y+8+s,'#eeb88f',7); limb(x+15,y-13,x+21,y+8-s,'#eeb88f',7);
-  rect(x-16,y-22,32,34,shirt,11); rect(x-16,y-22,32,34,grad(y-22,y+12,'#fff3','#0004'),11);
-  limb(x-14,y-15,x-18,y-5,shirt,10); limb(x+14,y-15,x+18,y-5,shirt,10);
-  if (chef) rect(x-11,y-8,22,26,'#fff8e7',5);
-  rect(x-4,y-27,8,8,'#dfa57c',2);
-  oval(x,y-39,14,16,'#f6c9a0');
-  oval(x,y-50,16,9,'#2b1710'); oval(x-9,y-47,8,7,'#2b1710'); oval(x+4,y-52,9,5,'#5a3a28');
-  for (const d of [-5,5]) { oval(x+d,y-38,2.8,3.2,'#fff'); oval(x+d,y-37.5,1.8,2.4,'#3a2015'); limb(x+d-3,y-43,x+d+3,y-43.5,'#3a2015',1.4); oval(x+d*1.8,y-32,3,2,'#f2847a66'); }
-  limb(x-3,y-30,x+3,y-30,'#b4483c',2);
+export function drawRoundedRect(ctx, x, y, w, h, r = 8) {
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, r);
+  ctx.closePath();
+}
+
+export function drawShadow(ctx, x, y, rx = 16, ry = 8, alpha = 0.25) {
+  ctx.save();
+  ctx.fillStyle = `rgba(15, 10, 5, ${alpha})`;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+export function drawCharacter(ctx, x, y, opts = {}) {
+  const {
+    skin = "#f5d0b5",
+    hair = "#2c1e16",
+    shirt = "#ea580c",
+    pants = "#1e3a8a",
+    name = "",
+    holding = null,
+    walkPhase = 0,
+    facing = 1,
+    plumbob = false,
+    bubble = null
+  } = opts;
+
+  const bob = Math.sin(walkPhase) * 2.5;
+  const legSwing = Math.sin(walkPhase) * 4;
+
+  ctx.save();
+  drawShadow(ctx, x, y + 4, 15, 7, 0.28);
+
+  // Kaki
+  ctx.lineCap = "round";
+  ctx.lineWidth = 6;
+  ctx.strokeStyle = pants;
+  ctx.beginPath();
+  ctx.moveTo(x - 5, y - 14 + bob);
+  ctx.lineTo(x - 6 - legSwing * 0.5, y + 2);
+  ctx.moveTo(x + 5, y - 14 + bob);
+  ctx.lineTo(x + 6 + legSwing * 0.5, y + 2);
+  ctx.stroke();
+
+  // Sepatu
+  ctx.fillStyle = "#1f2937";
+  ctx.beginPath();
+  ctx.ellipse(x - 6 - legSwing * 0.5, y + 2, 4, 2.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(x + 6 + legSwing * 0.5, y + 2, 4, 2.5, 0, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Badan / Baju
+  ctx.fillStyle = shirt;
+  drawRoundedRect(ctx, x - 11, y - 36 + bob, 22, 24, 7);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(0,0,0,0.18)";
+  ctx.lineWidth = 1.2;
+  ctx.stroke();
+
+  // Lengan
+  ctx.strokeStyle = skin;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(x - 10, y - 32 + bob);
+  ctx.lineTo(x - 15, y - 20 + bob - legSwing * 0.4);
+  ctx.moveTo(x + 10, y - 32 + bob);
+  ctx.lineTo(x + (holding ? 18 : 15), y - (holding ? 26 : 20) + bob);
+  ctx.stroke();
+
+  // Kepala
+  ctx.fillStyle = skin;
+  ctx.beginPath();
+  ctx.arc(x, y - 47 + bob, 11.5, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Rambut rapi aesthetic
+  ctx.fillStyle = hair;
+  ctx.beginPath();
+  ctx.arc(x, y - 49.5 + bob, 12, Math.PI * 0.95, Math.PI * 2.05);
+  ctx.fill();
+
+  // Mata & pipi
+  ctx.fillStyle = "#1f2937";
+  ctx.beginPath();
+  ctx.arc(x - 3.5 + facing * 1.5, y - 46 + bob, 1.5, 0, Math.PI * 2);
+  ctx.arc(x + 3.5 + facing * 1.5, y - 46 + bob, 1.5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = "rgba(244, 114, 182, 0.35)";
+  ctx.beginPath();
+  ctx.arc(x - 6, y - 43 + bob, 2.2, 0, Math.PI * 2);
+  ctx.arc(x + 6, y - 43 + bob, 2.2, 0, Math.PI * 2);
+  ctx.fill();
+
+  // Barang yang dipegang
+  if (holding) {
+    ctx.font = "18px serif";
+    ctx.textAlign = "center";
+    ctx.fillText(holding, x + 20, y - 23 + bob);
+  }
+
+  // Nama di bawah/atas
+  if (name) {
+    ctx.font = "700 11px Plus Jakarta Sans";
+    const tw = ctx.measureText(name).width + 12;
+    ctx.fillStyle = "rgba(15,23,42,0.75)";
+    drawRoundedRect(ctx, x - tw / 2, y - 74 + bob, tw, 16, 6);
+    ctx.fill();
+    ctx.fillStyle = "#fde68a";
+    ctx.textAlign = "center";
+    ctx.fillText(name, x, y - 62 + bob);
+  }
+
+  // Plumbob Sims
+  if (plumbob) {
+    const py = y - 84 + Math.sin(performance.now() / 220) * 3;
+    ctx.fillStyle = "#22c55e";
+    ctx.beginPath();
+    ctx.moveTo(x, py - 11);
+    ctx.lineTo(x + 7, py);
+    ctx.lineTo(x, py + 11);
+    ctx.lineTo(x - 7, py);
+    ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = "#dcfce7";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+  }
+
+  // Bubble pikiran / review
+  if (bubble) {
+    ctx.font = "700 11px Plus Jakarta Sans";
+    const bw = Math.max(46, ctx.measureText(bubble).width + 16);
+    const bx = x - bw / 2;
+    const by = y - 102 + bob;
+    ctx.fillStyle = "#ffffff";
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 1.5;
+    drawRoundedRect(ctx, bx, by, bw, 22, 10);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#0f172a";
+    ctx.textAlign = "center";
+    ctx.fillText(bubble, x, by + 15);
+  }
+
+  ctx.restore();
 }

@@ -1,263 +1,362 @@
-// [lauk goreng, lauk bakar, sayur, cerita]
-const DAYS = [
- ['Ayam Goreng','Ayam Bakar','Sayur Sop','Hari pertama! Warteg warisan Ibu resmi kamu pegang.'],
- ['Tempe Orek','Ikan Bakar','Sayur Asem','Tetangga mulai dengar masakanmu enak.'],
- ['Telur Balado','Lele Bakar','Sayur Lodeh','Anak kos datang di tanggal tua.'],
- ['Perkedel','Sate Ayam','Capcay','Orang kantoran mulai pesan online.'],
- ['Ikan Goreng','Terong Bakar','Sayur Bayam','Warung sebelah buka promo. Jaga rasa!'],
- ['Bakwan','Tahu Bakar','Gulai Nangka','Kabarnya ada food vlogger lewat.'],
- ['Rendang','Bebek Bakar','Soto Bening','Hari terakhir. Buktikan Ibu tidak salah pilih.']
-];
-const DRINKS = {teh:['Es Teh Sachet',4000], kopi:['Kopi Sachet',5000], jeruk:['Es Jeruk Sachet',5000]};
-const PRICE = {nasi:5000, goreng:8000, bakar:10000, sop:4000};
-const ICON = {nasi:'🍚', goreng:'🍗', bakar:'🍖', sop:'🥣', teh:'🍵', kopi:'☕', jeruk:'🍊'};
-const NAMES = ['Budi','Sari','Pak Joko','Bu Rina','Dimas','Ayu','Mas Agus','Lala','Kevin','Mbak Dewi','Raka','Nadia'];
-const ST = [['nasi',90],['goreng',210],['bakar',330],['sop',450],['minum',570],['piring',690],['bungkus',800],['sampah',895]]
-  .map(([id,x]) => ({id,x,y:130,t:null,stock:3}));
-ST.push({id:'kasir',x:870,y:290}, {id:'hp',x:870,y:420});
+import { initCloud, loadGame, saveGame, resetGame, getPlayerName } from "./supabase.js";
+import { drawCharacter, drawRoundedRect } from "./canvas-utils.js";
 
-let G, hero = {x:480,y:260,tx:480,ty:260,goal:null,name:'Sekar',step:0}, hand = null, paused = true, keys = {}, last = 0, msg = '', msgT = 0;
-const rp = n => 'Rp' + n.toLocaleString('id-ID');
-const say = t => { msg = t; msgT = 3; };
-const label = id => ({nasi:'Nasi', goreng:DAYS[G.day][0], bakar:DAYS[G.day][1], sop:DAYS[G.day][2], minum:'Minuman', piring:'Piring', bungkus:'Bungkus', sampah:'Sampah', kasir:'Kasir', hp:'HP Ojol'}[id] || DRINKS[id][0]);
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
 
-function modal(html, buttons = []) {
-  paused = true; keys = {};
-  $('#box').innerHTML = html;
-  buttons.forEach(([text, fn, keep]) => {
-    const b = document.createElement('button'); b.textContent = text;
-    b.onclick = () => { if (!keep) close(); fn(); };
-    $('#box').append(b);
+function resize() {
+  canvas.width = window.innerWidth;
+  canvas.height = window.innerHeight;
+}
+window.addEventListener("resize", resize);
+resize();
+
+// Menu berbeda dari Day 1 sampai Day 7
+const DAILY_MENUS = {
+  1: { story: "Pembukaan Warteg! Fokus masak ayam bakar & goreng, sayur sop hangat, dan seduh minuman sachet.", foods: ["Nasi Ayam Bakar", "Nasi Ayam Goreng", "Sayur Sop"], drinks: ["Es Nutrisari", "Teh SariWangi", "Kopi Kapal Api"] },
+  2: { story: "Ramai anak kos! Hari ini ada tongkol balado dan tempe orek manis.", foods: ["Nasi Tongkol Balado", "Nasi Tempe Orek", "Sayur Asem"], drinks: ["Es Marimas", "Es Milo", "Teh Tarik"] },
+  3: { story: "Hujan turun, pelanggan cari yang hangat dan pedas!", foods: ["Nasi Telur Dadar", "Nasi Rendang", "Soto Ayam"], drinks: ["Jahe Hangat", "Kopi Good Day", "Teh Manis"] },
+  4: { story: "Hari gajian, banyak pesanan kantor lewat GrabFood & ShopeeFood.", foods: ["Nasi Udang Balado", "Nasi Cumi Hitam", "Capcay"], drinks: ["Es Jasjus", "Pop Ice Coklat", "Es Teh"] },
+  5: { story: "Jumat berkah! Banyak yang pesan bungkus buat dibagikan.", foods: ["Nasi Semur Jengkol", "Nasi Ayam Kecap", "Lodeh"], drinks: ["Es Nutrisari", "Susu Dancow", "Teh Tarik"] },
+  6: { story: "Akhir pekan santai, pelanggan suka makan di tempat bareng teman.", foods: ["Nasi Lele Goreng", "Nasi Ati Ampela", "Tumis Kangkung"], drinks: ["Es Pop Ice", "Kopi Hitam", "Es Jeruk"] },
+  7: { story: "Minggu puncak! Rating bagus bikin warteg makin terkenal.", foods: ["Nasi Spesial Komplit", "Nasi Kikil Pedas", "Sayur Sop"], drinks: ["Es Milo", "Teh SariWangi", "Nutrisari"] }
+};
+
+const CUSTOMER_NAMES = ["Budi", "Siti", "Raka", "Dewi", "Fajar", "Nadia", "Agus", "Lina", "Tono", "Wulan"];
+const REVIEWS_GOOD = ["Enak banget!", "Mantap jiwa!", "Porsinya pas!", "Langganan nih!"];
+const REVIEWS_OK = ["Lumayan lah.", "Cukup enak."];
+
+let state = {
+  day: 1,
+  money: 150000,
+  rating: 5.0,
+  reviewsCount: 1,
+  player: { x: 460, y: 360, holding: null, walkPhase: 0, facing: 1 },
+  customers: [],
+  onlineOrders: [],
+  activePayCustomer: null
+};
+
+const keys = {};
+window.addEventListener("keydown", (e) => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.key.toLowerCase() === "e") performAction();
+});
+window.addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
+
+function getCurrentMenu() {
+  return DAILY_MENUS[((state.day - 1) % 7) + 1];
+}
+
+function updateHUD() {
+  document.getElementById("hudDay").textContent = `Day ${state.day}`;
+  document.getElementById("hudMoney").textContent = `Rp ${state.money.toLocaleString("id-ID")}`;
+  document.getElementById("hudRating").textContent = `⭐ ${state.rating.toFixed(1)}`;
+  document.getElementById("holdingText").textContent = state.player.holding || "Kosong";
+  document.getElementById("phoneCount").textContent = state.onlineOrders.length;
+  const menu = getCurrentMenu();
+  document.getElementById("storyTitle").textContent = `Cerita Hari Ini: Day ${state.day}`;
+  document.getElementById("storyText").innerHTML = `${menu.story} <br><b>WASD/Panah</b> jalan • <b>E</b> layani pelanggan.`;
+
+  const mb = document.getElementById("menuButtons");
+  mb.innerHTML = "";
+  [...menu.foods, ...menu.drinks].forEach(item => {
+    const b = document.createElement("button");
+    b.className = "toolbar-btn" + (state.player.holding === item ? " active" : "");
+    b.textContent = item;
+    b.onclick = () => { state.player.holding = item; updateHUD(); };
+    mb.appendChild(b);
   });
-  $('#modal').style.display = 'grid';
-}
-const close = () => { $('#modal').style.display = 'none'; paused = false; };
-
-function startDay(day, simpan = true) {
-  G = {day, money: G ? G.money : 0, left: 3 + Math.ceil(day/2), wait: 1, list: [], inbox: [], stars: []};
-  ST.forEach(s => { s.t = null; s.stock = 3; });
-  hand = null;
-  if (simpan) save(hero.name, day, G.money);
-  modal(`<h2>Day ${day+1}</h2><p>${DAYS[day][3]}</p><p>Menu: Nasi, ${DAYS[day].slice(0,3).join(', ')}</p>`, [['Buka warung', () => {}]]);
 }
 
-function spawn() {
-  const type = pick(G.day ? ['makan','bungkus','online'] : ['makan','bungkus','makan','online']);
-  const order = ['nasi', pick(['goreng','bakar'])];
-  if (Math.random() < .6) order.push('sop');
-  order.push(pick(Object.keys(DRINKS)));
-  const p = {name: pick(NAMES), type, order, pay: type === 'online' ? 'app' : pick(['cash','qris']),
-    x: 1000, y: 470, wait: 0, mistake: 0, state: 'in', color: pick(['#e4572e','#3a86c8','#8e5bd0','#f0a202','#d6457a'])};
-  if (type === 'online') { p.name += ' (' + pick(['Grab','ShopeeFood']) + ')'; G.inbox.push(p); say('📱 Ada pesanan online masuk! Buka HP.'); }
-  else place(p);
-}
-function place(p) {
-  const spots = p.type === 'makan' ? [[170,405],[370,405],[570,405]] : p.type === 'online' ? [[730,480],[620,500],[510,500]] : [[700,310],[590,310],[480,310]];
-  const free = spots.find(s => !G.list.some(o => o.tx === s[0] && o.ty === s[1]));
-  [p.tx, p.ty] = free || [400 + Math.random()*300, 500];
-  G.list.push(p);
-}
+function spawnCustomer() {
+  if (state.customers.length >= 4) return;
+  const menu = getCurrentMenu();
+  const food = menu.foods[Math.floor(Math.random() * menu.foods.length)];
+  const drink = menu.drinks[Math.floor(Math.random() * menu.drinks.length)];
+  const dineIn = Math.random() > 0.45;
+  const payMethod = Math.random() > 0.45 ? "CASH" : "QRIS";
+  const price = 15000 + Math.floor(Math.random() * 4) * 5000;
+  const paid = payMethod === "CASH" ? (Math.ceil(price / 50000) * 50000) : price;
+  const slot = state.customers.length;
 
-function phone() {
-  if (paused) return;
-  const p = G.inbox[0];
-  if (!p) return modal('<h2>📱 HP Ojol</h2><p>Belum ada pesanan masuk.</p>', [['Tutup', () => {}]]);
-  modal(`<h2>📱 Pesanan ${p.name}</h2><p>${p.order.map(label).join(', ')}</p><p>Wajib dibungkus. Sudah dibayar lewat aplikasi.</p>`,
-    [['Terima pesanan', () => { G.inbox.shift(); place(p); }], ['Nanti', () => {}]]);
-}
-
-function action(o) {
-  if (o.order) return customer(o);
-  if (o.id === 'hp') return phone();
-  if (o.id === 'kasir') { const p = G.list.find(p => p.state === 'pay'); return p ? pay(p) : say('Belum ada yang mau bayar.'); }
-  if (o.id === 'sampah') { hand = null; return say('Dibuang.'); }
-  if (o.id === 'piring' || o.id === 'bungkus') {
-    if (hand) return say('Tanganmu penuh. Buang dulu di tempat sampah.');
-    hand = {box: o.id, items: []}; return;
-  }
-  if (o.id === 'minum') {
-    if (!hand) return say('Ambil piring atau bungkus dulu.');
-    return modal(`<h2>Seduh ${hand.box === 'piring' ? 'di gelas 🥛' : 'di plastik 🧋'}</h2>`,
-      Object.keys(DRINKS).map(k => [DRINKS[k][0], () => hand.items.push(k)]));
-  }
-  if (o.t === null) { o.t = 0; return say('Memasak ' + label(o.id) + '...'); }
-  if (o.t > 16 && o.stock === 3) { o.t = null; return say('Gosong! Masak ulang.'); }
-  if (o.t < 4) return say('Belum matang.');
-  if (!hand) return say('Ambil piring atau bungkus dulu.');
-  hand.items.push(o.id);
-  if (--o.stock === 0) { o.t = null; o.stock = 3; }
-}
-
-function customer(p) {
-  if (p.state === 'pay') return pay(p);
-  if (p.state !== 'wait') return say(p.name + ' belum bisa dilayani.');
-  const box = p.type === 'makan' ? 'piring' : 'bungkus';
-  if (!hand) return say(`${p.name}: ${p.order.map(label).join(', ')} (${box})`);
-  if (hand.box !== box) return say(`${p.name} minta pakai ${box}!`);
-  if ([...hand.items].sort().join() !== [...p.order].sort().join()) return say('Isinya belum sesuai pesanan.');
-  hand = null;
-  if (p.type === 'makan') { p.state = 'eat'; p.eat = 7; }
-  else if (p.type === 'online') { G.money += total(p); review(p); }
-  else { p.state = 'pay'; pay(p); }
-}
-
-const total = p => p.order.reduce((n, k) => n + (PRICE[k] || DRINKS[k][1]), 0);
-function pay(p) {
-  const t = total(p), done = () => { G.money += t; review(p); };
-  if (p.pay === 'qris') {
-    const qr = Array.from({length:289}, () => `<i style="background:${Math.random()<.5?'#111':'#fff'}"></i>`).join('');
-    return modal(`<h2>QRIS (simulasi) ${rp(t)}</h2><div class="qr">${qr}</div>`, [['Cek notifikasi: sudah masuk', done]]);
-  }
-  const given = [20000,50000,100000].find(v => v >= t) || t;
-  let change = 0;
-  const draw = () => {
-    modal(`<h2>Kasir</h2><p>Total ${rp(t)}<br>Uang ${p.name}: ${rp(given)}</p><h3>Kembalian disiapkan: ${rp(change)}</h3>`,
-      [500,1000,2000,5000,10000,20000,50000].map(v => [rp(v), () => { change += v; draw(); }, true])
-      .concat([['Ulang', () => { change = 0; draw(); }, true], ['Serahkan', () => {
-        if (change === given - t) { close(); done(); } else { p.mistake++; change = 0; draw(); say('Kembalian salah, hitung lagi.'); }
-      }, true]]));
-  };
-  draw();
-}
-
-function review(p) {
-  const s = Math.max(1, 5 - Math.floor(p.wait/30) - p.mistake);
-  G.stars.push(s); p.state = 'out'; p.tx = 1010; p.ty = 480;
-  const text = s >= 5 ? 'Enak banget, besok ke sini lagi!' : s >= 3 ? 'Lumayan enak, tapi bisa lebih cepat.' : 'Kurang puas, kelamaan.';
-  modal(`<h2>${'⭐'.repeat(s)}</h2><p><b>${p.name}:</b> "${text}"</p>`, [['Lanjut', () => {}]]);
-}
-
-async function endDay() {
-  const avg = G.stars.length ? +(G.stars.reduce((a,b) => a+b, 0) / G.stars.length).toFixed(1) : 0;
-  const day = G.day, next = day < 6 ? day + 1 : 0;
-  modal(`<h2>Day ${day+1} selesai</h2><p>Uang: ${rp(G.money)}<br>Rating: ${avg} ⭐</p>${day === 6 ? '<p><b>Tamat! Warteg kamu jadi legenda.</b></p>' : ''}<ol id="top"></ol>`,
-    [[day < 6 ? 'Hari berikutnya' : 'Main lagi', () => { if (day === 6) G = null; startDay(next); }]]);
-  save(hero.name, next, day < 6 ? G.money : 0);
-  if (!await login()) return;
-  const {error} = await db.from('skor').insert({nama: hero.name, hari: day+1, uang: G.money, bintang: avg});
-  const {data} = await db.from('skor').select('nama,hari,uang').order('uang', {ascending:false}).limit(5);
-  const ol = $('#top'); if (!ol) return;
-  if (error || !data) return ol.textContent = 'Skor gagal disimpan/dimuat. Cek config.js dan SQL.';
-  data.forEach(r => { const li = document.createElement('li'); li.textContent = `${r.nama}, day ${r.hari}, ${rp(r.uang)}`; ol.append(li); });
-}
-
-function update(dt) {
-  msgT -= dt;
-  const kx = (keys.d||keys.arrowright?1:0) - (keys.a||keys.arrowleft?1:0), ky = (keys.s||keys.arrowdown?1:0) - (keys.w||keys.arrowup?1:0);
-  if (kx || ky) {
-    hero.goal = null;
-    hero.x = hero.tx = Math.max(30, Math.min(930, hero.x + kx*260*dt));
-    hero.y = hero.ty = Math.max(195, Math.min(500, hero.y + ky*260*dt));
-    hero.step += dt*12;
-  } else if (move(hero, 280, dt) && hero.goal) { const g = hero.goal; hero.goal = null; action(g); }
-  ST.forEach(s => { if (s.t !== null) s.t += dt; });
-  G.wait -= dt;
-  if (G.left && G.wait <= 0) { G.left--; G.wait = 18 - G.day; spawn(); }
-  G.list.forEach(p => {
-    const there = move(p, 160, dt);
-    if (p.state === 'in' && there) p.state = 'wait';
-    if (p.state === 'wait' || p.state === 'pay') p.wait += dt;
-    if (p.state === 'eat' && (p.eat -= dt) <= 0) { p.state = 'pay'; say(p.name + ' selesai makan, mau bayar.'); }
-    if (p.state === 'wait' && p.wait > 150) { p.state = 'out'; p.tx = 1010; G.stars.push(1); say(p.name + ' pergi karena kelamaan.'); }
+  state.customers.push({
+    id: Date.now() + Math.random(),
+    name: CUSTOMER_NAMES[Math.floor(Math.random() * CUSTOMER_NAMES.length)],
+    order: Math.random() > 0.3 ? food : drink,
+    dineIn,
+    payMethod,
+    price,
+    paid,
+    x: 240 + slot * 165,
+    y: 470,
+    targetX: 240 + slot * 165,
+    targetY: 470,
+    status: "waiting", // waiting -> eating -> leaving
+    timer: 0,
+    bubble: `${dineIn ? "🍽️" : "🛍️"} ${Math.random() > 0.3 ? food : drink}`,
+    shirt: ["#2563eb", "#16a34a", "#9333ea", "#db2777", "#0d9488"][slot % 5]
   });
-  G.list = G.list.filter(p => !(p.state === 'out' && p.x >= 1000));
-  if (!G.left && !G.list.length && !G.inbox.length && !paused) endDay();
+  // Samakan bubble dengan order
+  const c = state.customers[state.customers.length - 1];
+  c.bubble = `${dineIn ? "🍽️ Makan sini" : "🛍️ Bungkus"}: ${c.order}`;
 }
 
-const pick2 = x => ['#e8402f','#f5b21c','#2f8fd8','#2fa35a'][(x/38|0)%4];
-function draw() {
-  rect(0,0,960,540,'#b9734a',0);
-  for (let y = 164, r = 0; y < 540; y += 32, r++) for (let x = -(r%2)*32; x < 960; x += 64) rect(x+1,y+1,62,30,(x*7+y)%3 ? '#d8a06a' : '#cf955f',3);
-  rect(0,50,960,114,'#c79452',0);
-  for (let x = 0; x < 960; x += 16) for (let y = 50; y < 164; y += 16) rect(x,y,15,15,(x+y)%32 ? '#d3a362' : '#b98543',2);
-  for (let r = 0; r < 3; r++) for (let x = -(r%2)*17; x < 960; x += 34) { rect(x,r*18-4,32,28,['#d9653b','#c4512f','#a94126'][r],12); rect(x+6,r*18-2,6,22,'#ffffff30',3); }
-  rect(0,60,960,8,'#6b3f22',0);
-  for (let x = 25; x < 960; x += 38) if (x < 330 || x > 630) { rect(x,68,1,6,'#553',0); rect(x-10,73,20,15,pick2(x),3); rect(x-10,77,20,4,'#fff9',0); }
-  rect(345,8,270,66,'#fff',8); rect(350,13,260,38,'#d62f2a',5);
-  text('WARTEG',480,42,32,'#fff'); text('SUMBER SAYA MANUSIA',480,68,17,'#b3231f');
-  rect(14,100,932,66,grad(100,166,'#9a5a30','#5e3218'),8); rect(14,146,932,8,'#e0a86c',3);
-  const icons = {minum:'🥤', piring:'🍽️', bungkus:'📦', sampah:'🗑️', kasir:'💵', hp:'📱'};
-  ST.forEach(s => {
-    rect(s.x-46,s.y-38,96,78,'#0004',12);
-    rect(s.x-48,s.y-42,96,78,grad(s.y-42,s.y+36,'#fffdf4','#f1d7a8'),12);
-    rect(s.x-42,s.y-38,84,5,'#fff',3);
-    text(icons[s.id] || ICON[s.id], s.x, s.y, 34);
-    rect(s.x-45,s.y+12,90,19,'#7a4222',6); text(label(s.id), s.x, s.y+26, 12, '#fff3d6');
-    if (s.t !== null) {
-      rect(s.x-40,s.y+40,80,10,'#0006',5);
-      rect(s.x-40,s.y+40,80*Math.min(1,s.t/4),10, s.t < 4 ? '#ffb000' : s.t > 16 && s.stock === 3 ? '#222' : '#35c06a',5);
-      for (let i = 0; i < 3; i++) circle(s.x-18+i*18, s.y-46-((s.t*25+i*9)%24), 6, '#ffffff66');
-      if (s.t >= 4) text(s.t > 16 && s.stock === 3 ? 'Gosong' : 'Siap ' + s.stock, s.x, s.y+66, 14, '#fff');
-    }
+function spawnOnlineOrder() {
+  if (state.onlineOrders.length >= 3) return;
+  const menu = getCurrentMenu();
+  const app = Math.random() > 0.5 ? "GrabFood" : "ShopeeFood";
+  const item = menu.foods[Math.floor(Math.random() * menu.foods.length)];
+  state.onlineOrders.push({
+    id: Date.now() + Math.random(),
+    app,
+    customer: CUSTOMER_NAMES[Math.floor(Math.random() * CUSTOMER_NAMES.length)],
+    item,
+    price: 22000 + Math.floor(Math.random() * 3) * 5000
   });
-  for (const [x,y] of [[34,250],[34,305]]) { rect(x-20,y-20,40,48,grad(y-20,y+28,'#7fd35a','#2f7a2c'),14); rect(x-10,y-28,20,10,'#2f7a2c',3); }
-  rect(12,350,44,62,grad(350,412,'#8fd0ff','#2467b5'),12); rect(24,340,20,12,'#dff',3);
-  [170,370,570].forEach(x => { rect(x-66,455,10,40,'#5e3218',2); rect(x+56,455,10,40,'#5e3218',2); rect(x-75,420,150,44,grad(420,464,'#d99a5b','#8a5232'),12); rect(x-68,424,136,6,'#ffffff40',3); });
-  for (const [px,py] of [[30,505],[930,505],[930,200]]) { for (let i = 0; i < 9; i++) circle(px+Math.cos(i*2.4)*18, py-20+Math.sin(i*2.4)*13, 13, i%2 ? '#3f9a45' : '#5dbb53'); rect(px-15,py-6,30,30,'#b5532f',6); }
-  [...G.list, hero].sort((a,b) => a.y-b.y).forEach(a => {
-    person(a, a === hero ? '#2f9e55' : a.color, a === hero);
-    text(a.name, a.x, a.y+52, 14);
-    if (a.state === 'wait') {
-      rect(a.x-55,a.y-100,110,32,'#fff');
-      text(a.order.map(k => ICON[k]).join(''), a.x, a.y-78, 18);
-      text(a.type === 'makan' ? '🍽️' : '📦', a.x+62, a.y-78, 18);
-    }
-    if (a.state === 'eat') text('😋 nyam nyam', a.x, a.y-68, 16);
-    if (a.state === 'pay') text('💰 bayar', a.x, a.y-68, 18);
-  });
-  if (hand) {
-    const x = hero.x, y = hero.y+4;
-    if (hand.box === 'piring') { c.fillStyle = '#fff'; c.beginPath(); c.ellipse(x,y,34,13,0,0,7); c.fill(); }
-    else rect(x-30,y-12,60,24,'#b98552',5);
-    text(hand.items.map(k => ICON[k]).join(''), x, y+5, 15);
-    circle(x-30,y+6,6,'#f3c199'); circle(x+30,y+6,6,'#f3c199');
-  }
-  if (msgT > 0) { rect(150,510,660,28,'#3b2417'); text(msg,480,530,15,'#fff'); }
+  updateHUD();
 }
+
+function openCashier(cust) {
+  state.activePayCustomer = cust;
+  const change = cust.paid - cust.price;
+  document.getElementById("cashierDetail").innerHTML = `
+    Pelanggan: <b>${cust.name}</b> (${cust.dineIn ? "Makan di Tempat • Piring" : "Bungkus • Kertas Minyak"})<br>
+    Pesanan: <b>${cust.order}</b><br>
+    Metode: <b>${cust.payMethod}</b> | Total: <b>Rp ${cust.price.toLocaleString("id-ID")}</b><br>
+    ${cust.payMethod === "CASH" ? `Uang Diberikan: <b>Rp ${cust.paid.toLocaleString("id-ID")}</b> (Kembalian: Rp ${change.toLocaleString("id-ID")})` : "Scan QRIS berhasil, tidak perlu kembalian."}
+  `;
+  document.getElementById("cashBox").style.display = cust.payMethod === "CASH" ? "block" : "none";
+  document.getElementById("changeInput").value = change;
+  document.getElementById("cashierModal").classList.add("open");
+}
+
+document.getElementById("btnConfirmPay").onclick = async () => {
+  const cust = state.activePayCustomer;
+  if (!cust) return;
+  const expected = cust.paid - cust.price;
+  const given = Number(document.getElementById("changeInput").value || 0);
+  const perfect = cust.payMethod === "QRIS" || given === expected;
+
+  state.money += cust.price;
+  state.rating = ((state.rating * state.reviewsCount) + (perfect ? 5 : 3.5)) / (state.reviewsCount + 1);
+  state.reviewsCount++;
+  state.player.holding = null;
+
+  document.getElementById("cashierModal").classList.remove("open");
+
+  if (cust.dineIn) {
+    cust.status = "eating";
+    cust.timer = 4.5;
+    cust.targetY = 550;
+    cust.bubble = "🍽️ Nyam nyam...";
+  } else {
+    cust.status = "leaving";
+    cust.timer = 2.0;
+    cust.bubble = perfect ? REVIEWS_GOOD[Math.floor(Math.random() * REVIEWS_GOOD.length)] : REVIEWS_OK[0];
+  }
+  updateHUD();
+  await saveGame("warteg", { day_number: state.day, money: state.money, rating: state.rating, state: { reviewsCount: state.reviewsCount } });
+};
+
+function performAction() {
+  const near = state.customers.find(c => c.status === "waiting" && Math.hypot(c.x - state.player.x, c.y - state.player.y) < 120);
+  if (!near) return;
+  if (!state.player.holding) {
+    near.bubble = `Ambil ${near.order} dulu!`;
+    return;
+  }
+  if (state.player.holding !== near.order) {
+    near.bubble = `Bukan itu, mau ${near.order}!`;
+    return;
+  }
+  openCashier(near);
+}
+
+document.getElementById("btnAction").onclick = performAction;
+
+document.getElementById("btnPhone").onclick = () => {
+  const list = document.getElementById("onlineOrdersList");
+  list.innerHTML = state.onlineOrders.length === 0 ? "<p>Belum ada orderan online masuk.</p>" : "";
+  state.onlineOrders.forEach((ord, idx) => {
+    const div = document.createElement("div");
+    div.style.cssText = "background:#0f172a;padding:12px;border-radius:12px;border:1px solid #334155;display:flex;justify-content:space-between;align-items:center;";
+    div.innerHTML = `<div><b style="color:${ord.app === 'GrabFood' ? '#4ade80' : '#fb923c'}">${ord.app}</b> • ${ord.customer}<br><small>${ord.item} (Rp ${ord.price.toLocaleString("id-ID")})</small></div>`;
+    const b = document.createElement("button");
+    b.className = "toolbar-btn active";
+    b.textContent = "Kemas & Kirim";
+    b.onclick = async () => {
+      state.money += ord.price;
+      state.onlineOrders.splice(idx, 1);
+      updateHUD();
+      document.getElementById("btnPhone").click();
+      await saveGame("warteg", { day_number: state.day, money: state.money, rating: state.rating, state: { reviewsCount: state.reviewsCount } });
+    };
+    div.appendChild(b);
+    list.appendChild(div);
+  });
+  document.getElementById("phoneModal").classList.add("open");
+};
+
+document.getElementById("btnNextDay").onclick = async () => {
+  state.day++;
+  state.customers = [];
+  spawnCustomer();
+  updateHUD();
+  await saveGame("warteg", { day_number: state.day, money: state.money, rating: state.rating, state: { reviewsCount: state.reviewsCount } });
+};
+
+document.getElementById("btnResetWarteg").onclick = async () => {
+  if (!confirm("Reset Warteg ke Day 1?")) return;
+  await resetGame("warteg");
+  location.reload();
+};
+
+function drawWartegScene() {
+  const w = canvas.width, h = canvas.height;
+  // Background luar & aspal
+  ctx.fillStyle = "#d9c2a3";
+  ctx.fillRect(0, 0, w, h);
+
+  // Jalan raya di bawah
+  ctx.fillStyle = "#3f3f46";
+  ctx.fillRect(0, h - 130, w, 130);
+  ctx.strokeStyle = "#fde68a";
+  ctx.lineWidth = 4;
+  ctx.setLineDash([28, 22]);
+  ctx.beginPath();
+  ctx.moveTo(0, h - 65);
+  ctx.lineTo(w, h - 65);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Dinding bata hangat ala Warung Life Simulator
+  ctx.fillStyle = "#b45309";
+  ctx.fillRect(40, 75, w - 80, 170);
+  ctx.fillStyle = "#92400e";
+  ctx.fillRect(40, 235, w - 80, 18);
+
+  // Atap genteng terakota
+  for (let x = 30; x < w - 30; x += 36) {
+    ctx.fillStyle = (x / 36) % 2 === 0 ? "#c2410c" : "#ea580c";
+    drawRoundedRect(ctx, x, 42, 34, 48, 8);
+    ctx.fill();
+  }
+
+  // Papan nama merah putih
+  ctx.fillStyle = "#dc2626";
+  drawRoundedRect(ctx, 70, 95, 290, 56, 8);
+  ctx.fill();
+  ctx.fillStyle = "#fff";
+  ctx.font = "800 22px Fredoka";
+  ctx.textAlign = "left";
+  ctx.fillText("WARTEG SUMBER", 86, 128);
+  ctx.fillStyle = "#fef3c7";
+  drawRoundedRect(ctx, 70, 154, 290, 32, 6);
+  ctx.fill();
+  ctx.fillStyle = "#991b1b";
+  ctx.font = "700 15px Plus Jakarta Sans";
+  ctx.fillText("SAYA MANUSIA", 140, 176);
+
+  // Rak sachet warna-warni
+  for (let i = 0; i < 12; i++) {
+    ctx.fillStyle = ["#ef4444", "#f59e0b", "#10b981", "#3b82f6", "#ec4899"][i % 5];
+    ctx.fillRect(410 + i * 24, 110, 16, 30);
+    ctx.fillRect(410 + i * 24, 148, 16, 30);
+  }
+
+  // Etalase kaca warteg
+  ctx.fillStyle = "#78350f";
+  drawRoundedRect(ctx, 100, 290, w - 200, 62, 12);
+  ctx.fill();
+  ctx.fillStyle = "rgba(255, 251, 235, 0.25)";
+  drawRoundedRect(ctx, 115, 298, w - 230, 24, 6);
+  ctx.fill();
+
+  // Meja makan di tempat
+  ctx.fillStyle = "#9a3412";
+  drawRoundedRect(ctx, 180, 565, 220, 42, 8);
+  ctx.fill();
+  drawRoundedRect(ctx, 480, 565, 220, 42, 8);
+  ctx.fill();
+}
+
+let lastTime = performance.now();
+let spawnTimer = 0;
+let onlineTimer = 0;
 
 function loop(now) {
-  const dt = Math.min(.05, (now-last)/1000); last = now;
-  if (!paused) update(dt);
-  draw();
-  $('#hud').textContent = `Day ${G.day+1}   💰 ${rp(G.money)}   Antrean: ${G.left}   ${G.inbox.length ? '📱 Pesanan baru: ' + G.inbox.length : ''}`;
+  const dt = Math.min(0.05, (now - lastTime) / 1000);
+  lastTime = now;
+
+  // Gerak karakter pemain
+  let vx = 0, vy = 0;
+  if (keys["w"] || keys["arrowup"]) vy -= 1;
+  if (keys["s"] || keys["arrowdown"]) vy += 1;
+  if (keys["a"] || keys["arrowleft"]) { vx -= 1; state.player.facing = -1; }
+  if (keys["d"] || keys["arrowright"]) { vx += 1; state.player.facing = 1; }
+  if (vx || vy) {
+    const len = Math.hypot(vx, vy);
+    state.player.x = Math.max(80, Math.min(canvas.width - 80, state.player.x + (vx / len) * 230 * dt));
+    state.player.y = Math.max(255, Math.min(canvas.height - 90, state.player.y + (vy / len) * 200 * dt));
+    state.player.walkPhase += dt * 11;
+  }
+
+  spawnTimer += dt;
+  onlineTimer += dt;
+  if (spawnTimer > 5.5) { spawnCustomer(); spawnTimer = 0; }
+  if (onlineTimer > 12) { spawnOnlineOrder(); onlineTimer = 0; }
+
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  drawWartegScene();
+
+  // Gambar pemain
+  drawCharacter(ctx, state.player.x, state.player.y, {
+    name: getPlayerName(),
+    shirt: "#ea580c",
+    pants: "#1e293b",
+    holding: state.player.holding ? "🍱" : null,
+    walkPhase: state.player.walkPhase,
+    facing: state.player.facing
+  });
+
+  // Update & gambar pelanggan
+  state.customers = state.customers.filter(c => {
+    c.y += (c.targetY - c.y) * dt * 2.5;
+    if (c.status === "eating" || c.status === "leaving") {
+      c.timer -= dt;
+      if (c.status === "eating" && c.timer <= 0) {
+        c.status = "leaving";
+        c.timer = 2.0;
+        c.bubble = REVIEWS_GOOD[Math.floor(Math.random() * REVIEWS_GOOD.length)];
+      } else if (c.status === "leaving" && c.timer <= 0) {
+        return false;
+      }
+    }
+    drawCharacter(ctx, c.x, c.y, {
+      name: c.name,
+      shirt: c.shirt,
+      bubble: c.bubble,
+      holding: c.status === "eating" ? "🍽️" : null
+    });
+    return true;
+  });
+
   requestAnimationFrame(loop);
 }
 
-cv.onclick = e => {
-  const r = cv.getBoundingClientRect(), x = (e.clientX-r.left)*960/r.width, y = (e.clientY-r.top)*540/r.height;
-  const p = G.list.find(p => p.state !== 'out' && Math.abs(p.x-x) < 45 && Math.abs(p.y-20-y) < 70);
-  const o = p || ST.find(s => Math.abs(s.x-x) < 50 && Math.abs(s.y-y) < 45);
-  hero.goal = o || null;
-  hero.tx = o ? (o.id === 'kasir' || o.id === 'hp' ? o.x-75 : o.x) : x;
-  hero.ty = Math.max(195, Math.min(500, o ? (p ? o.y-30 : o.y < 160 ? 210 : o.y) : y));
-};
-onkeydown = e => {
-  if (paused) return;
-  const k = e.key.toLowerCase(); keys[k] = true;
-  if (k.startsWith('arrow')) e.preventDefault();
-  if (k === 'e') {
-    const near = [...G.list.filter(p => p.state !== 'out'), ...ST].map(o => [Math.hypot(o.x-hero.x, o.y-hero.y), o]).sort((a,b) => a[0]-b[0])[0];
-    if (near && near[0] < 110) action(near[1]);
+(async () => {
+  await initCloud();
+  const saved = await loadGame("warteg");
+  if (saved) {
+    state.day = saved.day_number || 1;
+    state.money = saved.money ?? 150000;
+    state.rating = Number(saved.rating || 5.0);
+    state.reviewsCount = saved.state?.reviewsCount || 1;
   }
-};
-onkeyup = e => keys[e.key.toLowerCase()] = false;
-$('#hp').onclick = phone;
-
-function baru() {
-  modal('<h2>Siapa nama kamu?</h2><p>Ibu menitipkan warteg kepadamu. Tujuh hari untuk membuktikan diri.</p><input id="nm" maxlength="16" value="Sekar"><br>',
-    [['Mulai', () => { hero.name = $('#nm').value.replace(/[<>&]/g,'').trim() || 'Sekar'; G = null; startDay(0); }, true]]);
-}
-$('#reset').onclick = () => {
-  if (paused) return;
-  modal('<h2>Mulai dari awal?</h2><p>Progres hari dan uang akan diganti.</p>', [['Ya, ulang', baru, true], ['Batal', () => {}]]);
-};
-
-startDay(0, false);
-modal('<h2>Memuat simpanan...</h2>');
-requestAnimationFrame(loop);
-load().catch(() => null).then(s => {
-  if (!s) return baru();
-  modal(`<h2>Halo lagi, ${s.nama}!</h2><p>Simpanan terakhir: Day ${s.hari+1}, ${rp(s.uang)}</p>`, [
-    ['Lanjutkan', () => { hero.name = s.nama; G = {money: s.uang}; startDay(s.hari); }],
-    ['Mulai dari awal', baru, true]]);
-});
+  spawnCustomer();
+  spawnCustomer();
+  spawnOnlineOrder();
+  updateHUD();
+  requestAnimationFrame(loop);
+})();

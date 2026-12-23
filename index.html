@@ -1,107 +1,124 @@
 <!DOCTYPE html>
 <html lang="id">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>My top 3 Simulator</title>
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css" />
   <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
-<body>
-  <div class="hub-container">
+<body class="hub-body">
+  <header class="hub-header">
+    <div class="hub-badge">3D & Isometric Web Simulator • Auto-Save Cloud</div>
     <h1 class="hub-title">My top 3 Simulator</h1>
-    <p class="hub-subtitle">1 dashboard, 3 room simulator, auto-save aman per pemain, dan bisa mulai ulang kapan saja.</p>
-
-    <div class="toolbar">
-      <div class="pill" id="auth-status">Menghubungkan sesi...</div>
-      <button class="btn btn-danger" onclick="resetAll()">Reset Semua Progres</button>
+    <p class="hub-subtitle">
+      Pilih satu dari 3 dunia simulator favoritmu! Progres otomatis tersimpan ke akunmu (aman dengan Supabase RLS) dan bisa di-reset kapan saja.
+    </p>
+    <div class="profile-bar">
+      <span>👤 Nama Pemain:</span>
+      <input id="playerNameInput" type="text" placeholder="Anin" />
+      <button class="toolbar-btn" id="saveNameBtn">Simpan</button>
+      <span class="save-status" id="cloudStatus">⏳ Menghubungkan...</span>
     </div>
+  </header>
 
-    <div class="room-grid">
-      <div class="room-card">
-        <div>
-          <div class="room-icon">🍱</div>
-          <h2>Warteg Sumber Saya Manusia</h2>
-          <p class="room-desc">Day 1–7, masak & sachet, piring vs bungkus, HP Grab/Sopifut, kasir Cash/QRIS.</p>
-          <p class="status-text" id="status-warteg">Memuat...</p>
+  <main class="rooms-grid">
+    <!-- ROOM 1 -->
+    <article class="room-card">
+      <div class="room-banner banner-warteg">
+        <span class="room-tag">ROOM 1 • WARUNG SIMULATOR</span>
+        <h2>Warteg Sumber Saya Manusia</h2>
+      </div>
+      <div class="room-body">
+        <p>Jalan, masak, racik minuman sachet, layani makan di tempat vs bungkus, terima orderan HP (GrabFood/ShopeeFood), hitung kembalian cash & QRIS, serta menu berbeda tiap hari (Day 1–7)!</p>
+        <div class="room-meta">
+          <span id="meta-warteg-day">Day 1</span>
+          <span id="meta-warteg-money">Rp 150.000</span>
         </div>
-        <div class="actions">
-          <a href="room1-warteg.html" class="btn" id="cta-warteg">Lanjutkan Main</a>
-          <button class="btn btn-secondary" onclick="resetRoom('warteg_progress')">Mulai dari Day 1</button>
+        <div class="room-actions">
+          <a href="room1-warteg.html" class="btn btn-primary">Mulai / Lanjutkan</a>
+          <button class="btn btn-ghost" onclick="handleReset('warteg')">Reset</button>
         </div>
       </div>
+    </article>
 
-      <div class="room-card">
-        <div>
-          <div class="room-icon">🏡</div>
-          <h2>A Day in My Lyfe</h2>
-          <p class="room-desc">Bangun & tata rumah aesthetic, karakter bergerak + ngobrol otomatis.</p>
-          <p class="status-text" id="status-sims">Memuat...</p>
+    <!-- ROOM 2 -->
+    <article class="room-card">
+      <div class="room-banner banner-sims">
+        <span class="room-tag">ROOM 2 • LIFE & BUILD SIMULATOR</span>
+        <h2>a day in my lyfe</h2>
+      </div>
+      <div class="room-body">
+        <p>Simulator ala The Sims klasik berdesain isometric HD! Bangun rumah dengan sofa, meja makan, TV, jam kakek, tanaman, dan lihat karakter bergerak serta mengobrol satu sama lain.</p>
+        <div class="room-meta">
+          <span id="meta-sims-day">Day 1</span>
+          <span id="meta-sims-money">Rp 5.000.000</span>
         </div>
-        <div class="actions">
-          <a href="room2-sims.html" class="btn">Masuk Rumah</a>
-          <button class="btn btn-secondary" onclick="resetRoom('sims_house')">Kosongkan Rumah</button>
+        <div class="room-actions">
+          <a href="room2-sims.html" class="btn btn-sims">Mulai / Lanjutkan</a>
+          <button class="btn btn-ghost" onclick="handleReset('sims')">Reset</button>
         </div>
       </div>
+    </article>
 
-      <div class="room-card">
-        <div>
-          <div class="room-icon">🐉</div>
-          <h2>Pov WeirdWorld</h2>
-          <p class="room-desc">Pilih Udara, Darat, atau Air • Naga, Unicorn, Troy, Titan, Pegasus, Megalodon, Dino Air, Kraken.</p>
-          <p class="status-text" id="status-weird">Memuat...</p>
+    <!-- ROOM 3 -->
+    <article class="room-card">
+      <div class="room-banner banner-weird">
+        <span class="room-tag">ROOM 3 • 3D CREATURE OPEN WORLD</span>
+        <h2>Pov WeirdWorld</h2>
+      </div>
+      <div class="room-body">
+        <p>Dunia 3D ala Dragon Simulator! Pilih alam (Udara / Darat / Air), jadi Naga (banyak jenis!), Unicorn, Troy, Titan, Pegasus, Megalodon, Dinosaurus Air, atau Kraken di dunia yang ramai.</p>
+        <div class="room-meta">
+          <span id="meta-weird-day">Day 1</span>
+          <span id="meta-weird-char">Belum Pilih</span>
         </div>
-        <div class="actions">
-          <a href="room3-weird.html" class="btn">Masuk Dunia 3D</a>
-          <button class="btn btn-secondary" onclick="resetRoom('weirdworld_stats')">Reset Karakter</button>
+        <div class="room-actions">
+          <a href="room3-weird.html" class="btn btn-weird">Mulai / Lanjutkan</a>
+          <button class="btn btn-ghost" onclick="handleReset('weird')">Reset</button>
         </div>
       </div>
-    </div>
-  </div>
+    </article>
+  </main>
 
-  <script src="js/supabase.js"></script>
-  <script>
-    async function refreshDashboard() {
-      const user = await ensureAuth();
-      document.getElementById('auth-status').innerText = user
-        ? `🔒 Sesi Aman Aktif (${user.id.slice(0, 8)}...)`
-        : `💾 Mode Lokal${lastAuthError ? ' • ' + lastAuthError : ''}`;
+  <script type="module">
+    import { initCloud, loadGame, resetGame, getPlayerName, setPlayerName } from "./js/supabase.js";
 
-      const w = await autoLoad('warteg_progress');
-      document.getElementById('status-warteg').innerText = w
-        ? `Terakhir: Day ${w.day} • Rp ${Number(w.money).toLocaleString('id-ID')} • ⭐ ${w.rating}`
-        : 'Belum dimulai (Day 1)';
-      document.getElementById('cta-warteg').innerText = w ? `Lanjutkan (Day ${w.day})` : 'Mulai Day 1';
+    const nameInput = document.getElementById("playerNameInput");
+    const statusEl = document.getElementById("cloudStatus");
+    nameInput.value = getPlayerName();
 
-      const s = await autoLoad('sims_house');
-      const count = Array.isArray(s?.furnitures) ? s.furnitures.length : 0;
-      document.getElementById('status-sims').innerText = count
-        ? `Tersimpan: ${count} furnitur di rumah`
-        : 'Rumah siap didekorasi';
+    document.getElementById("saveNameBtn").addEventListener("click", () => {
+      setPlayerName(nameInput.value);
+      statusEl.textContent = "✅ Nama tersimpan";
+    });
 
-      const ww = await autoLoad('weirdworld_stats');
-      document.getElementById('status-weird').innerText = ww
-        ? `Terakhir: ${ww.creature} (${ww.realm}) • Kristal ${ww.score}`
-        : 'Pilih Udara, Darat, atau Air';
+    const cloud = await initCloud();
+    statusEl.textContent = cloud.mode === "supabase" ? "🟢 Cloud Supabase Aktif" : "🟡 Mode Auto-Save Lokal";
+
+    const w = await loadGame("warteg");
+    if (w) {
+      document.getElementById("meta-warteg-day").textContent = `Day ${w.day_number}`;
+      document.getElementById("meta-warteg-money").textContent = `Rp ${Number(w.money).toLocaleString("id-ID")}`;
     }
 
-    async function resetRoom(table) {
-      if (!confirm('Reset progres room ini ke awal?')) return;
-      await resetProgress(table);
-      refreshDashboard();
+    const s = await loadGame("sims");
+    if (s) {
+      document.getElementById("meta-sims-day").textContent = `Day ${s.day_number}`;
+      document.getElementById("meta-sims-money").textContent = `Rp ${Number(s.money).toLocaleString("id-ID")}`;
     }
 
-    async function resetAll() {
-      if (!confirm('Reset semua progres di 3 room?')) return;
-      await Promise.all([
-        resetProgress('warteg_progress'),
-        resetProgress('sims_house'),
-        resetProgress('weirdworld_stats')
-      ]);
-      refreshDashboard();
+    const ww = await loadGame("weird");
+    if (ww) {
+      document.getElementById("meta-weird-day").textContent = `Day ${ww.day_number}`;
+      document.getElementById("meta-weird-char").textContent = ww.state?.selectedLabel || "Aktif";
     }
 
-    refreshDashboard();
+    window.handleReset = async (roomKey) => {
+      if (!confirm(`Yakin ingin mereset progres ${roomKey} dari awal?`)) return;
+      await resetGame(roomKey);
+      location.reload();
+    };
   </script>
 </body>
 </html>

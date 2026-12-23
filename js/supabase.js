@@ -2,66 +2,91 @@
 const SUPABASE_URL = 'https://qvczkcrpfidzzdbnledz.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_r4AGFFoDS5mJnFXBgihiWw_4OjKwg3M';
 
+// Isi dengan Project URL & Anon Key dari Supabase kamu (Settings -> API)
+// Jika belum diisi, game tetap jalan normal memakai Auto-Save LocalStorage!
+export const SUPABASE_URL = "";
+export const SUPABASE_ANON_KEY = "";
+
 let supabaseClient = null;
-let currentUser = null;
-let lastAuthError = null;
+let currentUserId = null;
 
-if (window.supabase && SUPABASE_KEY && !SUPABASE_KEY.startsWith('YOUR_')) {
-  supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
-}
-
-async function ensureAuth() {
-  if (!supabaseClient) return null;
-  const { data: { session }, error: sessErr } = await supabaseClient.auth.getSession();
-  if (sessErr) lastAuthError = sessErr.message;
-  if (session?.user) {
-    currentUser = session.user;
-    return currentUser;
+export async function initCloud() {
+  if (!SUPABASE_URL || !SUPABASE_ANON_KEY || !window.supabase) {
+    return { mode: "local", user: { id: "local-player" } };
   }
-  const { data, error } = await supabaseClient.auth.signInAnonymously();
-  if (error) {
-    lastAuthError = error.message;
-    return null;
+  try {
+    supabaseClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+    const { data: sessionData } = await supabaseClient.auth.getSession();
+    if (!sessionData?.session) {
+      const { data, error } = await supabaseClient.auth.signInAnonymously();
+      if (error) throw error;
+      currentUserId = data.user.id;
+    } else {
+      currentUserId = sessionData.session.user.id;
+    }
+    return { mode: "supabase", user: { id: currentUserId } };
+  } catch (err) {
+    console.warn("Supabase fallback ke localStorage:", err.message);
+    return { mode: "local", user: { id: "local-player" } };
   }
-  currentUser = data.user;
-  return currentUser;
 }
 
-async function autoSave(table, payload) {
-  localStorage.setItem(`mytop3_${table}`, JSON.stringify(payload));
-  if (!supabaseClient) return { ok: true, mode: 'local' };
-  const user = currentUser || await ensureAuth();
-  if (!user) return { ok: false, mode: 'local', error: lastAuthError };
-
-  const { error } = await supabaseClient
-    .from(table)
-    .upsert({ user_id: user.id, ...payload, updated_at: new Date().toISOString() });
-  if (error) return { ok: false, error: error.message };
-  return { ok: true, mode: 'cloud' };
+export function getPlayerName() {
+  return localStorage.getItem("mt3s_player_name") || "Anin";
 }
 
-async function autoLoad(table) {
-  if (supabaseClient) {
-    const user = currentUser || await ensureAuth();
-    if (user) {
-      const { data } = await supabaseClient
-        .from(table)
-        .select('*')
-        .eq('user_id', user.id)
-        .maybeSingle();
-      if (data) return data;
+export function setPlayerName(name) {
+  localStorage.setItem("mt3s_player_name", name.trim() || "Anin");
+}
+
+export async function saveGame(roomKey, payload) {
+  const localKey = `mt3s_save_${roomKey}`;
+  const fullData = {
+    room_key: roomKey,
+    player_name: getPlayerName(),
+    day_number: payload.day_number ?? 1,
+    money: payload.money ?? 0,
+    rating: payload.rating ?? 5.0,
+    state: payload.state ?? {},
+    updated_at: new Date().toISOString()
+  };
+
+  localStorage.setItem(localKey, JSON.stringify(fullData));
+
+  if (supabaseClient && currentUserId) {
+    await supabaseClient.from("game_saves").upsert({
+      user_id: currentUserId,
+      ...fullData
+    }, { onConflict: "user_id,room_key" });
+  }
+  return fullData;
+}
+
+export async function loadGame(roomKey) {
+  const localKey = `mt3s_save_${roomKey}`;
+  if (supabaseClient && currentUserId) {
+    const { data } = await supabaseClient
+      .from("game_saves")
+      .select("*")
+      .eq("user_id", currentUserId)
+      .eq("room_key", roomKey)
+      .maybeSingle();
+    if (data) {
+      localStorage.setItem(localKey, JSON.stringify(data));
+      return data;
     }
   }
-  const raw = localStorage.getItem(`mytop3_${table}`);
+  const raw = localStorage.getItem(localKey);
   return raw ? JSON.parse(raw) : null;
 }
 
-async function resetProgress(table) {
-  localStorage.removeItem(`mytop3_${table}`);
-  if (supabaseClient) {
-    const user = currentUser || await ensureAuth();
-    if (user) {
-      await supabaseClient.from(table).delete().eq('user_id', user.id);
-    }
+export async function resetGame(roomKey) {
+  localStorage.removeItem(`mt3s_save_${roomKey}`);
+  if (supabaseClient && currentUserId) {
+    await supabaseClient
+      .from("game_saves")
+      .delete()
+      .eq("user_id", currentUserId)
+      .eq("room_key", roomKey);
   }
 }
