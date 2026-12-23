@@ -8,18 +8,17 @@ function applyTheme(t) {
   document.querySelectorAll("[data-theme]").forEach((b) => b.classList.toggle("active", b.dataset.theme === t));
 }
 applyTheme(getTheme());
-document.querySelectorAll("[data-theme]").forEach((b) => b.onclick = () => { applyTheme(b.dataset.theme); toast("Tema aktif"); });
+document.querySelectorAll("[data-theme]").forEach((b) => b.onclick = () => { applyTheme(b.dataset.theme); toast("Tema diganti!"); });
 
-const nameInp = document.getElementById("playerName");
-const greet = document.getElementById("greetBadge");
-nameInp.value = getPlayerName();
-greet.textContent = "✨ Halo, " + getPlayerName();
-document.getElementById("saveName").onclick = () => { setPlayerName(nameInp.value); greet.textContent = "✨ Halo, " + getPlayerName(); toast("Nama disimpan!"); };
+const inp = document.getElementById("playerName"), badge = document.getElementById("greetBadge");
+inp.value = getPlayerName();
+badge.textContent = "🍓 Halo, " + getPlayerName();
+document.getElementById("saveName").onclick = () => { setPlayerName(inp.value); badge.textContent = "🍓 Halo, " + getPlayerName(); toast("Nama tersimpan!"); };
 
 const w = loadState(KEYS.warteg, { day: 1, money: 250000, rating: 5.0 });
 const s = loadState(KEYS.sims, { day: 1, relationship: 50 });
-const d = loadState(KEYS.dragon, { realm: "air", creature: "Naga Api", score: 0 });
-document.getElementById("metaW").textContent = "Day " + w.day + "/7 • Rp " + Number(w.money).toLocaleString("id-ID");
+const d = loadState(KEYS.dragon, { realm: "air", creature: "naga_api", score: 0 });
+document.getElementById("metaW").textContent = "Day " + w.day + "/7 • Rp " + Number(w.money).toLocaleString("id-ID") + " • ⭐ " + Number(w.rating).toFixed(1);
 document.getElementById("metaS").textContent = "Day " + s.day + " • Relasi " + Math.round(s.relationship) + "%";
 document.getElementById("metaD").textContent = String(d.realm).toUpperCase() + " • Skor " + d.score;
 
@@ -35,25 +34,26 @@ function preview(id, fn) {
 }
 
 preview("pvW", (sc, cam) => {
-  sc.background = new THREE.Color(0xf7c586); cam.position.set(7.5, 5.5, 8.2); cam.lookAt(0, 1.2, 0);
-  sc.add(new THREE.HemisphereLight(0xfffbeb, 0x7c2d12, 1.3), new THREE.DirectionalLight(0xffedd5, 1.8));
-  const roof = new THREE.Mesh(new THREE.ConeGeometry(5.6, 2.2, 4), new THREE.MeshStandardMaterial({ color: 0xb91c1c })); roof.position.y = 3.2; roof.rotation.y = Math.PI / 4;
-  const pan = new THREE.Mesh(new THREE.TorusGeometry(1.4, 0.25, 12, 24), new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.6, roughness: 0.25 })); pan.rotation.x = Math.PI / 2; pan.position.y = 0.8;
-  sc.add(roof, pan);
-  return (t) => { pan.rotation.z = t * 1.4; roof.rotation.y = Math.PI / 4 + Math.sin(t * 0.6) * 0.25; };
+  sc.background = new THREE.Color(0xfde68a); cam.position.set(7.5, 5.2, 8.4); cam.lookAt(0, 1.2, 0);
+  sc.add(new THREE.HemisphereLight(0xfffbeb, 0x9a3412, 1.4), new THREE.DirectionalLight(0xffedd5, 1.8));
+  const stall = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.2, 3.2), new THREE.MeshStandardMaterial({ color: 0xfff7ed })); stall.position.y = 1.1;
+  const roof = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.35, 3.9), new THREE.MeshStandardMaterial({ color: 0xf43f5e })); roof.position.y = 2.4;
+  const pan = new THREE.Mesh(new THREE.TorusGeometry(1.1, 0.22, 12, 24), new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.7, roughness: 0.2 })); pan.rotation.x = Math.PI / 2; pan.position.set(0, 3.3, 0);
+  sc.add(stall, roof, pan);
+  return (t) => { pan.rotation.z = t * 1.6; pan.position.y = 3.3 + Math.sin(t * 3) * 0.16; };
 });
 preview("pvS", (sc, cam) => {
-  sc.background = new THREE.Color(0x7dd3fc); cam.position.set(8, 6, 8.5); cam.lookAt(0, 1.1, 0);
-  sc.add(new THREE.HemisphereLight(0xffffff, 0x1e293b, 1.3));
-  const house = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.4, 3.6), new THREE.MeshStandardMaterial({ color: 0xf8fafc })); house.position.y = 1.2;
-  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x16a34a })); gem.position.y = 3.6;
+  sc.background = new THREE.Color(0xbae6fd); cam.position.set(8, 5.8, 8.5); cam.lookAt(0, 1.1, 0);
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.4));
+  const house = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.3, 3.4), new THREE.MeshStandardMaterial({ color: 0xfff1f2 })); house.position.y = 1.15;
+  const gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.65, 0), new THREE.MeshStandardMaterial({ color: 0x34d399, emissive: 0x059669 })); gem.position.y = 3.4;
   sc.add(house, gem);
-  return (t) => { gem.rotation.y = t * 2.4; gem.position.y = 3.6 + Math.sin(t * 3) * 0.28; };
+  return (t) => { gem.rotation.y = t * 2.5; gem.position.y = 3.4 + Math.sin(t * 3) * 0.25; };
 });
 preview("pvD", (sc, cam) => {
-  sc.background = new THREE.Color(0x0b1d3a); cam.position.set(0, 3.5, 10.5); cam.lookAt(0, 1, 0);
-  sc.add(new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 1.4));
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.75, 3.4, 8, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.35, roughness: 0.25 })); body.rotation.x = Math.PI / 2;
+  sc.background = new THREE.Color(0x0f172a); cam.position.set(0, 3.4, 10.5); cam.lookAt(0, 1, 0);
+  sc.add(new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 1.5));
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.75, 3.2, 8, 12), new THREE.MeshStandardMaterial({ color: 0x38bdf8, metalness: 0.4, roughness: 0.22 })); body.rotation.x = Math.PI / 2;
   const wL = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.14, 2), new THREE.MeshStandardMaterial({ color: 0xf472b6 })); wL.position.set(-2.7, 0.4, 0);
   const wR = wL.clone(); wR.position.x = 2.7;
   const g = new THREE.Group(); g.add(body, wL, wR); sc.add(g);

@@ -1,29 +1,44 @@
-class AudioSuite {
-  constructor() { this.ctx = null; this.muted = localStorage.getItem("mt3s_muted") === "1"; }
-  ensure() {
-    if (this.muted) return null;
-    if (!this.ctx) { const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null; this.ctx = new AC(); }
-    if (this.ctx.state === "suspended") this.ctx.resume().catch(() => {});
-    return this.ctx;
-  }
-  setMuted(v) { this.muted = Boolean(v); localStorage.setItem("mt3s_muted", this.muted ? "1" : "0"); }
-  click() { const c = this.ensure(); if (!c) return; const o = c.createOscillator(), g = c.createGain(); o.type = "triangle"; o.frequency.setValueAtTime(660, c.currentTime); o.frequency.exponentialRampToValueAtTime(980, c.currentTime + 0.05); g.gain.setValueAtTime(0.07, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.06); o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 0.06); }
-  chop() { const c = this.ensure(); if (!c) return; const o = c.createOscillator(), g = c.createGain(); o.type = "square"; o.frequency.setValueAtTime(280, c.currentTime); o.frequency.exponentialRampToValueAtTime(90, c.currentTime + 0.07); g.gain.setValueAtTime(0.08, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.08); o.connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 0.08); }
-  sizzle(dur = 0.25) { const c = this.ensure(); if (!c) return; const len = Math.floor(c.sampleRate * dur); const buf = c.createBuffer(1, len, c.sampleRate); const d = buf.getChannelData(0); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.6)); const src = c.createBufferSource(); src.buffer = buf; const f = c.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 3400; const g = c.createGain(); g.gain.value = 0.12; src.connect(f).connect(g).connect(c.destination); src.start(); }
-  ping(app = "shopee") { const c = this.ensure(); if (!c) return; (app === "grab" ? [523, 659, 784] : [659, 880, 1175]).forEach((hz, i) => { const o = c.createOscillator(), g = c.createGain(); const t = c.currentTime + i * 0.08; o.frequency.setValueAtTime(hz, t); g.gain.setValueAtTime(0.07, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15); o.connect(g).connect(c.destination); o.start(t); o.stop(t + 0.16); }); }
-  roar() { const c = this.ensure(); if (!c) return; const o = c.createOscillator(), g = c.createGain(); o.type = "sawtooth"; o.frequency.setValueAtTime(175, c.currentTime); o.frequency.exponentialRampToValueAtTime(42, c.currentTime + 0.6); const lp = c.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 650; g.gain.setValueAtTime(0.16, c.currentTime); g.gain.exponentialRampToValueAtTime(0.001, c.currentTime + 0.62); o.connect(lp).connect(g).connect(c.destination); o.start(); o.stop(c.currentTime + 0.65); }
+export const KEYS = {
+  name: "mt3s_name",
+  theme: "mt3s_theme",
+  warteg: "mt3s_warteg_v8",
+  sims: "mt3s_sims_v8",
+  dragon: "mt3s_dragon_v8"
+};
+
+export const getPlayerName = () => localStorage.getItem(KEYS.name) || "Anin";
+export const setPlayerName = (v) => localStorage.setItem(KEYS.name, (v || "").trim() || "Anin");
+export const getTheme = () => localStorage.getItem(KEYS.theme) || "";
+export const setTheme = (v) => localStorage.setItem(KEYS.theme, v || "");
+
+export function loadState(key, fallback) {
+  try { return { ...fallback, ...JSON.parse(localStorage.getItem(key) || "{}") }; }
+  catch { return { ...fallback }; }
 }
-export const audio = new AudioSuite();
-export const KEYS = { name: "mt3s_player_name", theme: "mt3s_theme", warteg: "mt3s_warteg_v4", sims: "mt3s_sims_v4", dragon: "mt3s_dragon_v4" };
-export function getPlayerName() { return localStorage.getItem(KEYS.name) || "Anin"; }
-export function setPlayerName(n) { localStorage.setItem(KEYS.name, (n || "").trim() || "Anin"); }
-export function getTheme() { return localStorage.getItem(KEYS.theme) || ""; }
-export function setTheme(t) { localStorage.setItem(KEYS.theme, t || ""); }
-export function loadState(k, fb) { try { const r = localStorage.getItem(k); return r ? { ...fb, ...JSON.parse(r) } : { ...fb }; } catch { return { ...fb }; } }
-export function saveState(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} }
+export function saveState(key, val) {
+  try { localStorage.setItem(key, JSON.stringify(val)); } catch {}
+}
+
 export function toast(msg) {
-  let el = document.getElementById("mt3sToast");
-  if (!el) { el = document.createElement("div"); el.id = "mt3sToast"; el.className = "toast"; document.body.appendChild(el); }
+  let el = document.getElementById("toast");
+  if (!el) { el = document.createElement("div"); el.id = "toast"; el.className = "toast"; document.body.appendChild(el); }
   el.textContent = msg; el.classList.add("show");
-  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 2400);
+  clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 2300);
 }
+
+let ctx = null;
+function beep(freq = 520, dur = 0.08, type = "triangle", gainVal = 0.06) {
+  try {
+    ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = type; o.frequency.value = freq;
+    g.gain.value = gainVal; o.connect(g); g.connect(ctx.destination);
+    o.start(); o.stop(ctx.currentTime + dur);
+  } catch {}
+}
+export const audio = {
+  click: () => beep(640, 0.05, "sine", 0.05),
+  chop: () => beep(210, 0.07, "square", 0.05),
+  sizzle: () => beep(980, 0.14, "sawtooth", 0.03),
+  coin: () => { beep(880, 0.08, "triangle", 0.06); setTimeout(() => beep(1174, 0.12, "triangle", 0.06), 75); }
+};
