@@ -1,0 +1,87 @@
+@import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap');
+
+* { margin: 0; padding: 0; box-sizing: border-box; font-family: 'Quicksand', sans-serif; }
+
+body {
+  background: linear-gradient(135deg, #ffe4ec 0%, #fff4c2 50%, #e0f4ff 100%);
+  min-height: 100vh;
+  color: #3d3448;
+}
+
+.hub-container {
+  max-width: 1180px;
+  margin: 0 auto;
+  padding: 40px 20px;
+  text-align: center;
+}
+
+.hub-title {
+  font-size: 2.8rem;
+  font-weight: 700;
+  color: #d85c8a;
+  text-shadow: 2px 2px 0 #fff;
+  margin-bottom: 8px;
+}
+
+.hub-subtitle {
+  font-size: 1.05rem;
+  color: #6b5b7b;
+  margin-bottom: 24px;
+}
+
+.toolbar {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 30px;
+}
+
+.pill {
+  background: rgba(255, 255, 255, 0.92);
+  padding: 9px 16px;
+  border-radius: 999px;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.06);
+}
+
+.room-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 24px;
+}
+
+.room-card {
+  background: rgba(255, 255, 255, 0.9);
+  backdrop-filter: blur(12px);
+  border-radius: 26px;
+  padding: 28px;
+  border: 3px solid #fff;
+  box-shadow: 0 15px 35px rgba(216, 92, 138, 0.12);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.room-icon { font-size: 3.8rem; margin-bottom: 10px; }
+.room-card h2 { font-size: 1.45rem; margin-bottom: 8px; }
+.room-desc { font-size: 0.92rem; color: #5f536b; margin-bottom: 8px; }
+.status-text { font-weight: 700; color: #b54872; min-height: 42px; }
+
+.actions { display: flex; flex-direction: column; gap: 8px; }
+
+.btn {
+  display: inline-block;
+  text-decoration: none;
+  background: linear-gradient(90deg, #ff7eb3, #ffb347);
+  color: #fff;
+  font-weight: 700;
+  padding: 11px 18px;
+  border-radius: 16px;
+  border: none;
+  cursor: pointer;
+}
+
+.btn-secondary { background: #ece6f0; color: #4a3f55; }
+.btn-danger { background: #ff5d8f; color: #fff; }

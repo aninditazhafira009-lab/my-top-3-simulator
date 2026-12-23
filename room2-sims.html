@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>A Day in My Lyfe</title>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Quicksand:wght@600;700&display=swap');
+    * { box-sizing: border-box; font-family: 'Quicksand', sans-serif; margin: 0; padding: 0; }
+    body { background: #1e293b; color: #f8fafc; display: flex; flex-direction: column; align-items: center; padding: 12px; gap: 10px; }
+    .bar { width: 100%; max-width: 1040px; background: #0f172a; border: 2px solid #38bdf8; border-radius: 16px; padding: 10px 16px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .btn { background: #38bdf8; color: #0f172a; border: none; padding: 8px 12px; border-radius: 12px; font-weight: 700; cursor: pointer; text-decoration: none; }
+    .btn.on { background: #f472b6; color: #fff; }
+    canvas { width: 100%; max-width: 1040px; height: 540px; border-radius: 18px; border: 3px solid #64748b; background: #0f172a; cursor: crosshair; }
+  </style>
+</head>
+<body>
+  <div class="bar">
+    <a href="index.html" class="btn">⬅ Hub</a>
+    <b>A Day in My Lyfe — Build Mode</b>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;">
+      <button class="btn on" onclick="pick('sofa', this)">Sofa</button>
+      <button class="btn" onclick="pick('bed', this)">Kasur</button>
+      <button class="btn" onclick="pick('plant', this)">Tanaman</button>
+      <button class="btn" onclick="pick('tv', this)">TV</button>
+      <button class="btn" onclick="pick('clock', this)">Jam</button>
+    </div>
+  </div>
+  <canvas id="c"></canvas>
+  <p style="font-size:0.9rem;color:#cbd5e1;">Klik kiri pasang furnitur • Klik kanan hapus • Auto-save aktif.</p>
+  <script src="js/supabase.js"></script>
+  <script>
+    const canvas = document.getElementById('c');
+    const ctx = canvas.getContext('2d');
+    function resize() { canvas.width = canvas.clientWidth; canvas.height = canvas.clientHeight; }
+    resize(); addEventListener('resize', resize);
+
+    let tool = 'sofa';
+    let items = [
+      { x: 370, y: 310, type: 'sofa' },
+      { x: 640, y: 230, type: 'clock' },
+      { x: 250, y: 240, type: 'plant' },
+      { x: 520, y: 380, type: 'tv' }
+    ];
+    const quotes = ['Rumahnya cozy!', 'Ngopi yuk?', 'Sore ini enak', 'Besok jalan?'];
+    const sims = [
+      { name: 'Anin', x: 430, y: 300, tx: 430, ty: 300, color: '#f472b6', chat: '', t: 0 },
+      { name: 'Arga', x: 590, y: 315, tx: 590, ty: 315, color: '#38bdf8', chat: '', t: 0 },
+      { name: 'Maya', x: 510, y: 390, tx: 510, ty: 390, color: '#facc15', chat: '', t: 0 }
+    ];
+
+    window.pick = (t, el) => {
+      tool = t;
+      document.querySelectorAll('.bar .btn').forEach(b => b.classList.remove('on'));
+      el.classList.add('on');
+    };
+    function persist() { if (typeof autoSave === 'function') autoSave('sims_house', { furnitures: items }); }
+
+    canvas.addEventListener('click', e => {
+      const r = canvas.getBoundingClientRect();
+      const x = (e.clientX - r.left) * (canvas.width / r.width);
+      const y = (e.clientY - r.top) * (canvas.height / r.height);
+      items.push({ x, y, type: tool });
+      persist();
+    });
+    canvas.addEventListener('contextmenu', e => {
+      e.preventDefault();
+      const r = canvas.getBoundingClientRect();
+      const x = (e.clientX - r.left) * (canvas.width / r.width);
+      const y = (e.clientY - r.top) * (canvas.height / r.height);
+      items = items.filter(it => Math.hypot(it.x - x, it.y - y) > 40);
+      persist();
+    });
+
+    function drawItem(it) {
+      ctx.save(); ctx.translate(it.x, it.y);
+      if (it.type === 'sofa') {
+        ctx.fillStyle = '#1d4ed8'; ctx.fillRect(-48, -16, 96, 36);
+        ctx.fillStyle = '#3b82f6'; ctx.fillRect(-48, -28, 96, 16);
+      } else if (it.type === 'bed') {
+        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-44, -24, 88, 52);
+        ctx.fillStyle = '#fb7185'; ctx.fillRect(-44, 6, 88, 22);
+      } else if (it.type === 'plant') {
+        ctx.fillStyle = '#e2e8f0'; ctx.fillRect(-14, 6, 28, 22);
+        ctx.fillStyle = '#16a34a'; ctx.beginPath(); ctx.arc(0, -4, 24, 0, Math.PI * 2); ctx.fill();
+      } else if (it.type === 'tv') {
+        ctx.fillStyle = '#111827'; ctx.fillRect(-42, -26, 84, 46);
+        ctx.fillStyle = '#60a5fa'; ctx.fillRect(-36, -20, 72, 34);
+      } else {
+        ctx.fillStyle = '#78350f'; ctx.fillRect(-14, -46, 28, 86);
+        ctx.fillStyle = '#fef3c7'; ctx.beginPath(); ctx.arc(0, -30, 9, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function loop() {
+      const w = canvas.width, h = canvas.height;
+      ctx.clearRect(0, 0, w, h);
+      // Lantai kayu + karpet merah maroon ala referensi
+      ctx.fillStyle = '#b48a5a'; ctx.fillRect(110, 80, w - 220, h - 140);
+      ctx.fillStyle = '#881337'; ctx.fillRect(170, 140, w - 340, h - 240);
+      ctx.strokeStyle = 'rgba(255,255,255,0.12)';
+      for (let x = 110; x < w - 110; x += 48) { ctx.beginPath(); ctx.moveTo(x, 80); ctx.lineTo(x, h - 60); ctx.stroke(); }
+      for (let y = 80; y < h - 60; y += 48) { ctx.beginPath(); ctx.moveTo(110, y); ctx.lineTo(w - 110, y); ctx.stroke(); }
+
+      items.forEach(drawItem);
+
+      sims.forEach((s, i) => {
+        if (Math.hypot(s.tx - s.x, s.ty - s.y) < 14) { s.tx = 200 + Math.random() * (w - 400); s.ty = 170 + Math.random() * (h - 270); }
+        s.x += (s.tx - s.x) * 0.014; s.y += (s.ty - s.y) * 0.014;
+        sims.forEach((o, j) => { if (i !== j && Math.hypot(s.x - o.x, s.y - o.y) < 120 && s.t <= 0) { s.chat = quotes[Math.floor(Math.random() * quotes.length)]; s.t = 180; } });
+        if (s.t > 0) s.t--;
+
+        ctx.fillStyle = s.color; ctx.beginPath(); ctx.arc(s.x, s.y, 18, 0, Math.PI * 2); ctx.fill();
+        // Plumbob hijau
+        ctx.fillStyle = '#22c55e'; ctx.beginPath();
+        ctx.moveTo(s.x, s.y - 44); ctx.lineTo(s.x - 8, s.y - 32); ctx.lineTo(s.x, s.y - 20); ctx.lineTo(s.x + 8, s.y - 32); ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 12px Quicksand'; ctx.textAlign = 'center'; ctx.fillText(s.name, s.x, s.y + 30);
+        if (s.t > 0) {
+          ctx.fillStyle = '#fff'; ctx.fillRect(s.x - 64, s.y - 76, 128, 24);
+          ctx.fillStyle = '#0f172a'; ctx.font = 'bold 11px Quicksand'; ctx.fillText(s.chat, s.x, s.y - 60);
+        }
+      });
+      requestAnimationFrame(loop);
+    }
+
+    (async () => {
+      if (typeof autoLoad === 'function') {
+        const s = await autoLoad('sims_house');
+        if (Array.isArray(s?.furnitures) && s.furnitures.length) items = s.furnitures;
+      }
+      loop();
+    })();
+  </script>
+</body>
+</html>

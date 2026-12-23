@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>My top 3 Simulator</title>
+  <link rel="stylesheet" href="style.css">
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body>
+  <div class="hub-container">
+    <h1 class="hub-title">My top 3 Simulator</h1>
+    <p class="hub-subtitle">1 dashboard, 3 room simulator, auto-save aman per pemain, dan bisa mulai ulang kapan saja.</p>
+
+    <div class="toolbar">
+      <div class="pill" id="auth-status">Menghubungkan sesi...</div>
+      <button class="btn btn-danger" onclick="resetAll()">Reset Semua Progres</button>
+    </div>
+
+    <div class="room-grid">
+      <div class="room-card">
+        <div>
+          <div class="room-icon">🍱</div>
+          <h2>Warteg Sumber Saya Manusia</h2>
+          <p class="room-desc">Day 1–7, masak & sachet, piring vs bungkus, HP Grab/Sopifut, kasir Cash/QRIS.</p>
+          <p class="status-text" id="status-warteg">Memuat...</p>
+        </div>
+        <div class="actions">
+          <a href="room1-warteg.html" class="btn" id="cta-warteg">Lanjutkan Main</a>
+          <button class="btn btn-secondary" onclick="resetRoom('warteg_progress')">Mulai dari Day 1</button>
+        </div>
+      </div>
+
+      <div class="room-card">
+        <div>
+          <div class="room-icon">🏡</div>
+          <h2>A Day in My Lyfe</h2>
+          <p class="room-desc">Bangun & tata rumah aesthetic, karakter bergerak + ngobrol otomatis.</p>
+          <p class="status-text" id="status-sims">Memuat...</p>
+        </div>
+        <div class="actions">
+          <a href="room2-sims.html" class="btn">Masuk Rumah</a>
+          <button class="btn btn-secondary" onclick="resetRoom('sims_house')">Kosongkan Rumah</button>
+        </div>
+      </div>
+
+      <div class="room-card">
+        <div>
+          <div class="room-icon">🐉</div>
+          <h2>Pov WeirdWorld</h2>
+          <p class="room-desc">Pilih Udara, Darat, atau Air • Naga, Unicorn, Troy, Titan, Pegasus, Megalodon, Dino Air, Kraken.</p>
+          <p class="status-text" id="status-weird">Memuat...</p>
+        </div>
+        <div class="actions">
+          <a href="room3-weird.html" class="btn">Masuk Dunia 3D</a>
+          <button class="btn btn-secondary" onclick="resetRoom('weirdworld_stats')">Reset Karakter</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="js/supabase.js"></script>
+  <script>
+    async function refreshDashboard() {
+      const user = await ensureAuth();
+      document.getElementById('auth-status').innerText = user
+        ? `🔒 Sesi Aman Aktif (${user.id.slice(0, 8)}...)`
+        : `💾 Mode Lokal${lastAuthError ? ' • ' + lastAuthError : ''}`;
+
+      const w = await autoLoad('warteg_progress');
+      document.getElementById('status-warteg').innerText = w
+        ? `Terakhir: Day ${w.day} • Rp ${Number(w.money).toLocaleString('id-ID')} • ⭐ ${w.rating}`
+        : 'Belum dimulai (Day 1)';
+      document.getElementById('cta-warteg').innerText = w ? `Lanjutkan (Day ${w.day})` : 'Mulai Day 1';
+
+      const s = await autoLoad('sims_house');
+      const count = Array.isArray(s?.furnitures) ? s.furnitures.length : 0;
+      document.getElementById('status-sims').innerText = count
+        ? `Tersimpan: ${count} furnitur di rumah`
+        : 'Rumah siap didekorasi';
+
+      const ww = await autoLoad('weirdworld_stats');
+      document.getElementById('status-weird').innerText = ww
+        ? `Terakhir: ${ww.creature} (${ww.realm}) • Kristal ${ww.score}`
+        : 'Pilih Udara, Darat, atau Air';
+    }
+
+    async function resetRoom(table) {
+      if (!confirm('Reset progres room ini ke awal?')) return;
+      await resetProgress(table);
+      refreshDashboard();
+    }
+
+    async function resetAll() {
+      if (!confirm('Reset semua progres di 3 room?')) return;
+      await Promise.all([
+        resetProgress('warteg_progress'),
+        resetProgress('sims_house'),
+        resetProgress('weirdworld_stats')
+      ]);
+      refreshDashboard();
+    }
+
+    refreshDashboard();
+  </script>
+</body>
+</html>
