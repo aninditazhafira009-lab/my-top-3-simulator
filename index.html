@@ -1,1 +1,92 @@
-<!DOCTYPE html><html lang="id"><head><meta charset="UTF-8"/><meta name="viewport" content="width=device-width,initial-scale=1.0"/><title>My top 3 Simulator</title><link rel="stylesheet" href="style.css"/><script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script></head><body class="hub-body"><div class="hub-wrap"><header class="hub-hero"><div class="pill">3D Simulator Hub • Auto-Save</div><h1 class="hub-title">My top 3 Simulator</h1><p style="opacity:.82;font-size:14px;">3D isometric warung (prop beda tiap menu), life-sim anime, dan 3D open-world sesuai alam.</p><div class="controls"><div class="btn" style="cursor:default;">Nama: <input id="playerName" style="border:1px solid #f472b6;border-radius:8px;padding:4px 8px;width:120px;font-weight:700;"/><button class="btn active" id="saveName" type="button">Simpan</button><span id="cloudStatus" style="margin-left:6px;color:#15803d;">Lokal</span></div><button class="btn active" data-theme="" type="button">Pastel</button><button class="btn" data-theme="theme-sunset" type="button">Sunset</button><button class="btn" data-theme="theme-arcade" type="button">Arcade</button></div></header><main class="grid"><article class="room-card"><div class="hero-box h1"><span class="pill">ROOM 1 • 3D WARUNG</span><h2>Warung Serta Mulia / Warteg</h2></div><div class="card-body"><p>3D isometric warung dengan prop berbeda untuk Ayam Goreng, Nasi, Nutrisari, kasir Cash/QRIS &amp; order online.</p><div class="card-meta"><span id="w-day">Day 1</span><span id="w-money">Rp 150.000</span></div><div class="card-actions"><a class="btn play-btn" href="room1-warteg.html">Masuk Room 1</a><button class="btn" type="button" onclick="resetRoom('warteg')">Reset</button></div></div></article><article class="room-card"><div class="hero-box h2"><span class="pill">ROOM 2 • ANIME LIFE</span><h2>a day in my lyfe</h2></div><div class="card-body"><p>Karakter anime 3D, plumbob hijau, balon obrolan, dekor sofa/meja/TV/tanaman, dan interaksi jalan.</p><div class="card-meta"><span id="s-day">Day 1</span><span id="s-money">Rp 5.000.000</span></div><div class="card-actions"><a class="btn play-btn" href="room2-sims.html">Masuk Room 2</a><button class="btn" type="button" onclick="resetRoom('sims')">Reset</button></div></div></article><article class="room-card"><div class="hero-box h3"><span class="pill">ROOM 3 • 3D REALMS</span><h2>Pov WeirdWorld</h2></div><div class="card-body"><p>Naga bersayap, Kraken bertentakel, Megalodon, &amp; latar berubah nyata antara Udara, Darat, dan Air.</p><div class="card-meta"><span id="ww-day">Day 1</span><span id="ww-char">Belum Pilih</span></div><div class="card-actions"><a class="btn play-btn" href="room3-weird.html">Masuk Room 3</a><button class="btn" type="button" onclick="resetRoom('weird')">Reset</button></div></div></article></main></div><script type="module">import { initCloud, loadGame, resetGame, getPlayerName, setPlayerName } from "./js/supabase.js";function applyTheme(t){document.body.classList.remove("theme-sunset","theme-arcade");if(t)document.body.classList.add(t);localStorage.setItem("mt3s_theme",t);document.querySelectorAll("[data-theme]").forEach(b=>b.classList.toggle("active",b.dataset.theme===t));}applyTheme(localStorage.getItem("mt3s_theme")||"");document.querySelectorAll("[data-theme]").forEach(b=>b.onclick=()=>applyTheme(b.dataset.theme));const inp=document.getElementById("playerName");inp.value=getPlayerName();document.getElementById("saveName").onclick=()=>{setPlayerName(inp.value);document.getElementById("cloudStatus").textContent="Tersimpan";};const c=await initCloud();document.getElementById("cloudStatus").textContent=c.mode==="supabase"?"Cloud":"Lokal";const w=await loadGame("warteg");if(w){document.getElementById("w-day").textContent="Day "+w.day_number;document.getElementById("w-money").textContent="Rp "+Number(w.money).toLocaleString("id-ID");}const s=await loadGame("sims");if(s){document.getElementById("s-day").textContent="Day "+s.day_number;document.getElementById("s-money").textContent="Rp "+Number(s.money).toLocaleString("id-ID");}const ww=await loadGame("weird");if(ww){document.getElementById("ww-day").textContent="Day "+ww.day_number;document.getElementById("ww-char").textContent=ww.state?.selectedLabel||"Aktif";}window.resetRoom=async(k)=>{if(!confirm("Reset "+k+"?"))return;await resetGame(k);location.reload();};</script></body></html>
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>My Top 3 Simulator — Game Hub Dashboard</title>
+  <link rel="stylesheet" href="style.css" />
+  <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+</head>
+<body>
+  <div class="hub-bg" aria-hidden="true"></div>
+  <div class="hub-shell">
+    <header class="hub-header glass-panel">
+      <div>
+        <span class="brand-badge">✦ WebGL 3D &amp; Canvas 2D Hub • Auto-Save</span>
+        <h1 class="hub-title">My Top 3 Simulator</h1>
+        <p class="hub-subtitle">Pilih simulator interaktif dengan audio Web Audio API, pratinjau 3D langsung, dan penyimpanan progres antar halaman.</p>
+      </div>
+      <div class="toolbar-controls">
+        <label class="hud-pill" for="qualitySelect">
+          Grafik:
+          <select id="qualitySelect" class="ctrl-select">
+            <option value="high">High (Shadows + HiDPI)</option>
+            <option value="medium">Medium (Smooth FPS)</option>
+          </select>
+        </label>
+        <button id="muteBtn" class="ctrl-btn" type="button">🔊 Audio Aktif</button>
+      </div>
+    </header>
+
+    <main class="games-grid">
+      <article class="game-card glass-panel">
+        <div class="preview-stage">
+          <canvas id="previewWarteg"></canvas>
+          <span class="preview-tag">GAME 1 • 7 HARI &amp; OJEK ONLINE</span>
+        </div>
+        <div class="card-content">
+          <h2>My Warteg Ku</h2>
+          <p>Siklus menu Hari 1–7, mini-game potong &amp; goreng dengan indikator kematangan, rakit piring satu per satu, serta order ShopeeFood &amp; GrabFood.</p>
+          <div class="progress-strip">
+            <div><small>Progres</small><strong id="w-day">Hari 1/7</strong></div>
+            <div><small>Kas</small><strong id="w-money">Rp 250.000</strong></div>
+            <div><small>Rating</small><strong id="w-rating">⭐ 5.0</strong></div>
+          </div>
+          <div class="card-footer">
+            <a class="ctrl-btn launch-btn" href="room1-warteg.html">Mainkan Warteg</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="game-card glass-panel">
+        <div class="preview-stage">
+          <canvas id="previewSims"></canvas>
+          <span class="preview-tag">GAME 2 • 360° ORBIT &amp; PIE MENU</span>
+        </div>
+        <div class="card-content">
+          <h2>The Sims 3D Life Simulator</h2>
+          <p>Rumah 2 lantai gaya suburban modern dengan cutaway wall otomatis, Needs bar, furnitur interaktif, dan Pie Menu sosial bersama tetangga.</p>
+          <div class="progress-strip">
+            <div><small>Hari</small><strong id="s-day">Hari 1</strong></div>
+            <div><small>Saldo</small><strong id="s-money">Rp 5.000.000</strong></div>
+            <div><small>Sosial</small><strong id="s-rel">Relasi 50%</strong></div>
+          </div>
+          <div class="card-footer">
+            <a class="ctrl-btn launch-btn" href="room2-sims.html">Mainkan Life Sim</a>
+          </div>
+        </div>
+      </article>
+
+      <article class="game-card glass-panel">
+        <div class="preview-stage">
+          <canvas id="previewDragon"></canvas>
+          <span class="preview-tag">GAME 3 • 3 HABITAT 3D</span>
+        </div>
+        <div class="card-content">
+          <h2>My Dragon &amp; Mythical Simulator</h2>
+          <p>Eksplorasi Darat (Titan/Pegasus), Udara (Naga Night Fury + plasma / Unicorn), dan Laut (Kraken 8 tentakel / Megalodon) dengan dunia hidup.</p>
+          <div class="progress-strip">
+            <div><small>Habitat</small><strong id="d-realm">AIR</strong></div>
+            <div><small>Makhluk</small><strong id="d-creature">Naga Night Fury</strong></div>
+            <div><small>Skor</small><strong id="d-score">Skor 0</strong></div>
+          </div>
+          <div class="card-footer">
+            <a class="ctrl-btn launch-btn" href="room3-dragon.html">Mainkan Simulator</a>
+          </div>
+        </div>
+      </article>
+    </main>
+  </div>
+  <script type="module" src="js/dashboard.js"></script>
+</body>
+</html>
