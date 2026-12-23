@@ -1,300 +1,159 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
-import { KEYS, getPlayerName, loadState, saveState, toast, audio, syncCloud } from "./audio-engine.js";
-const DAY_MENUS={1:{story:"Day 1: Pembukaan Warteg Sumber Saya Manusia!",items:["Nasi","Ayam Goreng","Ayam Bakar","Sayur Sop","Nutrisari Jeruk","Es Teh Manis","Pop Ice Coklat"]},2:{story:"Day 2: Jam sibuk warga & mahasiswa.",items:["Nasi","Telur Dadar","Tempe Orek","Tahu Balado","Nutrisari Jeruk","Kopi Susu","Es Teh Manis"]},3:{story:"Day 3: Hujan turun, kuah hangat laris.",items:["Nasi","Soto Ayam","Perkedel","Sambal","Kopi Susu","Nutrisari Jeruk","Es Teh Manis"]},4:{story:"Day 4: Hari gajian, lauk daging diburu.",items:["Nasi","Rendang","Urap Sayur","Kerupuk","Pop Ice Coklat","Es Teh Manis","Nutrisari Jeruk"]},5:{story:"Day 5: Keluarga mampir bungkus.",items:["Nasi","Ayam Bakar","Tempe Orek","Sayur Sop","Es Teh Manis","Pop Ice Coklat","Kopi Susu"]},6:{story:"Day 6: Akhir pekan santai.",items:["Nasi","Ayam Goreng","Rendang","Sambal","Nutrisari Jeruk","Kopi Susu","Es Teh Manis"]},7:{story:"Day 7: Festival penutup minggu!",items:["Nasi","Ayam Bakar","Rendang","Sayur Sop","Pop Ice Coklat","Nutrisari Jeruk","Kopi Susu"]}};
-const NAMES=["Bu Ratna","Mas Bagas","Mbak Citra","Pak Hendra","Nadia","Raka","Tania","Bima"];
-const scene=new THREE.Scene(); scene.background=new THREE.Color(0xf8d5a3); scene.fog=new THREE.FogExp2(0xf8d5a3,.011);
-const camera=new THREE.PerspectiveCamera(46,innerWidth/innerHeight,.2,260); camera.position.set(13.5,8.8,15.5);
-const renderer=new THREE.WebGLRenderer({antialias:true}); renderer.setPixelRatio(Math.min(devicePixelRatio||1,2)); renderer.setSize(innerWidth,innerHeight); renderer.shadowMap.enabled=true; renderer.toneMapping=THREE.ACESFilmicToneMapping;
+import { KEYS, getPlayerName, loadState, saveState, toast, audio, syncCloud, makeAnimeCharacter, animateAnimeWalk } from "./audio-engine.js";
+
+const DAY_MENUS = {
+  1: { story: "Day 1: Pembukaan Warteg Sumber Saya Manusia!", items: ["Nasi", "Ayam Goreng", "Ayam Bakar", "Sayur Sop", "Nutrisari Jeruk", "Es Teh Manis", "Pop Ice Coklat"] },
+  2: { story: "Day 2: Jam sibuk warga & mahasiswa.", items: ["Nasi", "Telur Dadar", "Tempe Orek", "Tahu Balado", "Nutrisari Jeruk", "Kopi Susu", "Es Teh Manis"] },
+  3: { story: "Day 3: Hujan turun, kuah hangat laris.", items: ["Nasi", "Soto Ayam", "Perkedel", "Sambal", "Kopi Susu", "Nutrisari Jeruk", "Es Teh Manis"] },
+  4: { story: "Day 4: Hari gajian, lauk daging diburu.", items: ["Nasi", "Rendang", "Urap Sayur", "Kerupuk", "Pop Ice Coklat", "Es Teh Manis", "Nutrisari Jeruk"] },
+  5: { story: "Day 5: Keluarga mampir bungkus.", items: ["Nasi", "Ayam Bakar", "Tempe Orek", "Sayur Sop", "Es Teh Manis", "Pop Ice Coklat", "Kopi Susu"] },
+  6: { story: "Day 6: Akhir pekan santai.", items: ["Nasi", "Ayam Goreng", "Rendang", "Sambal", "Nutrisari Jeruk", "Kopi Susu", "Es Teh Manis"] },
+  7: { story: "Day 7: Festival penutup minggu!", items: ["Nasi", "Ayam Bakar", "Rendang", "Sayur Sop", "Pop Ice Coklat", "Nutrisari Jeruk", "Kopi Susu"] }
+};
+const NAMES = ["Bu Ratna", "Mas Bagas", "Mbak Citra", "Pak Hendra", "Nadia", "Raka", "Tania", "Bima"];
+
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0xf8d5a3); scene.fog = new THREE.FogExp2(0xf8d5a3, 0.011);
+const camera = new THREE.PerspectiveCamera(46, innerWidth / innerHeight, 0.2, 260); camera.position.set(13.5, 8.8, 15.5);
+const renderer = new THREE.WebGLRenderer({ antialias: true }); renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2)); renderer.setSize(innerWidth, innerHeight); renderer.shadowMap.enabled = true; renderer.toneMapping = THREE.ACESFilmicToneMapping;
 document.getElementById("stage3d").appendChild(renderer.domElement);
-scene.environment=new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(),.04).texture;
-const controls=new OrbitControls(camera,renderer.domElement); controls.enableDamping=true; controls.target.set(0,1.5,0);
-addEventListener("resize",()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
-scene.add(new THREE.HemisphereLight(0xfffbeb,0x7c2d12,1.3)); const sun=new THREE.DirectionalLight(0xffedd5,2.1); sun.position.set(16,26,14); sun.castShadow=true; scene.add(sun);
-const ground=new THREE.Mesh(new THREE.BoxGeometry(44,.5,36),new THREE.MeshStandardMaterial({color:0x86efac,roughness:.85})); ground.position.y=-.25; ground.receiveShadow=true; scene.add(ground);
-const floor=new THREE.Mesh(new THREE.BoxGeometry(20,.4,15),new THREE.MeshStandardMaterial({color:0xfef3c7,roughness:.35})); floor.position.set(0,.05,0); floor.receiveShadow=true; scene.add(floor);
-const canopy=new THREE.Mesh(new THREE.BoxGeometry(21,.35,6.2),new THREE.MeshStandardMaterial({color:0xe11d48})); canopy.position.set(0,4.6,5.2); canopy.rotation.x=.14; scene.add(canopy);
-const counter=new THREE.Mesh(new THREE.BoxGeometry(10.6,1.15,1.6),new THREE.MeshStandardMaterial({color:0x78350f,roughness:.5})); counter.position.set(0,.65,.8); counter.castShadow=true; scene.add(counter);
-const pan=new THREE.Mesh(new THREE.CylinderGeometry(.95,.72,.22,24),new THREE.MeshStandardMaterial({color:0x334155,metalness:.85,roughness:.2})); pan.position.set(-4.5,1.25,-3.2); scene.add(pan);
-const fryMat=new THREE.MeshStandardMaterial({color:0xfef08a,roughness:.45}); const fryMesh=new THREE.Mesh(new THREE.CapsuleGeometry(.24,.45,8,12),fryMat); fryMesh.position.set(-4.5,1.45,-3.2); fryMesh.visible=false; scene.add(fryMesh);
-const trayGroup=new THREE.Group(); trayGroup.position.set(0,1.32,.8); scene.add(trayGroup);
-const sCount=40, sPos=new Float32Array(sCount*3); const smoke=new THREE.Points(new THREE.BufferGeometry().setAttribute("position",new THREE.BufferAttribute(sPos,3)),new THREE.PointsMaterial({color:0xffffff,size:.35,transparent:true,opacity:.6})); scene.add(smoke);
-function makePerson(shirt, jacket=null, label=""){ const g=new THREE.Group(); const b=new THREE.Mesh(new THREE.CapsuleGeometry(.32,.62,6,12),new THREE.MeshStandardMaterial({color:jacket||shirt})); b.position.y=1.32; const h=new THREE.Mesh(new THREE.SphereGeometry(.36,18,18),new THREE.MeshStandardMaterial({color:0xf1c27d})); h.position.y=2.18; g.add(b,h); if(jacket){ const hl=new THREE.Mesh(new THREE.SphereGeometry(.43,18,14,0,Math.PI*2,0,Math.PI*.65),new THREE.MeshStandardMaterial({color:jacket,roughness:.3})); hl.position.y=2.24; g.add(hl);} if(label){ const cv=document.createElement("canvas"); cv.width=240; cv.height=56; const cx=cv.getContext("2d"); cx.fillStyle="rgba(15,23,42,.85)"; cx.fillRect(4,6,232,44); cx.fillStyle="#fde047"; cx.font="bold 20px sans-serif"; cx.textAlign="center"; cx.fillText(label,120,36); const sp=new THREE.Sprite(new THREE.SpriteMaterial({map:new THREE.CanvasTexture(cv),transparent:true})); sp.scale.set(2.4,.56,1); sp.position.y=3.0; g.add(sp);} g.traverse(o=>{if(o.isMesh)o.castShadow=true;}); return g; }
-const chef=makePerson(0xffffff,null,getPlayerName()); chef.position.set(-1.5,.25,-1.6); scene.add(chef);
-const crowdGroup=new THREE.Group(); scene.add(crowdGroup); const ojolGroup=new THREE.Group(); scene.add(ojolGroup);
-let st=loadState(KEYS.warteg,{day:1,money:250000,rating:5.0}), mode="bungkus", tray=[], queue=[], activeIdx=0, chopCount=0, flipped=false, frying=false, cookPct=0, flipAnim=0;
-let ojolOrders=[{app:"GrabFood",items:["Nasi","Ayam Goreng","Nutrisari Jeruk"],fee:34000},{app:"Sopifut",items:["Nasi","Ayam Bakar","Es Teh Manis"],fee:32000}];
-function getMenu(){ return DAY_MENUS[((st.day-1)%7)+1]; }
-function makeCustomer(){ const m=getMenu(); return {name:NAMES[Math.floor(Math.random()*NAMES.length)],shirt:[0x2563eb,0x16a34a,0x9333ea,0xe11d48][Math.floor(Math.random()*4)],want:["Nasi",m.items[1+Math.floor(Math.random()*2)],m.items[4+Math.floor(Math.random()*3)]],dine:Math.random()<.5,price:25000,eating:0}; }
-function rebuildPeople(){ while(crowdGroup.children.length)crowdGroup.remove(crowdGroup.children[0]); queue.forEach((c,i)=>{ const m=makePerson(c.shirt,null,c.name); if(c.eating>0)m.position.set(i%2?6.5:-6.5,.25,5.4); else{m.position.set(-3.2+i*2.1,.25,3.3+(i===activeIdx?0:1.3));m.rotation.y=Math.PI;} crowdGroup.add(m); }); while(ojolGroup.children.length)ojolGroup.remove(ojolGroup.children[0]); ojolOrders.forEach((o,i)=>{ const d=makePerson(0x16a34a,o.app==="GrabFood"?0x16a34a:0xf97316,o.app); d.position.set(-8.5+i*2.4,.25,9.6); ojolGroup.add(d); }); }
-function rebuildTray(){ while(trayGroup.children.length)trayGroup.remove(trayGroup.children[0]); if(tray.length){ const b=new THREE.Mesh(new THREE.BoxGeometry(mode==="bungkus"?2.5:2.9,mode==="bungkus"?.26:.08,1.1),new THREE.MeshStandardMaterial({color:mode==="bungkus"?0xfef3c7:0xe2e8f0})); trayGroup.add(b);} tray.forEach((it,i)=>{ const drink=/nutrisari|teh|kopi|pop ice/i.test(it); const col=/nutrisari/i.test(it)?0xf97316:/pop ice/i.test(it)?0x7e22ce:/kopi/i.test(it)?0x3b1d0e:it==="Nasi"?0xffffff:0xd97706; const m=new THREE.Mesh(drink?new THREE.CylinderGeometry(.22,.16,.58,14):new THREE.BoxGeometry(.46,.2,.46),new THREE.MeshStandardMaterial({color:col})); m.position.set(-0.95+(i%5)*.48,drink?.36:.2,i<5?-.15:.18); trayGroup.add(m); }); document.getElementById("trayTxt").textContent="["+mode.toUpperCase()+"] "+(tray.length?tray.join(" + "):"Kosong"); }
-function renderOjol(){ const el=document.getElementById("ojolList"); el.innerHTML=ojolOrders.length?"":"<div style='font-size:12px;opacity:.7'>Belum ada driver.</div>"; ojolOrders.forEach((o,i)=>{ const div=document.createElement("div"); div.style.cssText="background:#020617;padding:8px;border-radius:10px;margin-bottom:6px;font-size:12px;"; div.innerHTML="<b>"+o.app+"</b> • "+o.items.join(" + ")+"<br/>"; const btn=document.createElement("button"); btn.type="button"; btn.className="btn active"; btn.textContent="Serahkan"; btn.onclick=()=>{ audio.coin(); ojolOrders.splice(i,1); st.money+=o.fee; saveState(KEYS.warteg,st); rebuildPeople(); renderOjol(); syncHud(); toast(o.app+" terkirim!"); }; div.appendChild(btn); el.appendChild(div); }); }
-function syncHud(){ const m=getMenu(); document.getElementById("hDay").textContent="Day "+st.day+"/7"; document.getElementById("hMoney").textContent="Rp "+Number(st.money).toLocaleString("id-ID"); document.getElementById("hRating").textContent="⭐ "+Number(st.rating).toFixed(1); document.getElementById("storyTxt").textContent=m.story; const ch=document.getElementById("menuChips"); ch.innerHTML=""; m.items.forEach(it=>{ const b=document.createElement("button"); b.type="button"; b.className="chip-btn"; b.textContent="+ "+it; b.onclick=()=>{ audio.click(); tray.push(it); rebuildTray(); }; ch.appendChild(b); }); const c=queue[activeIdx]; document.getElementById("custHud").textContent=c?c.name+" ("+(c.dine?"Makan di tempat":"Bungkus")+") pesan: "+c.want.join(" + "):"Antrean kosong"; }
-function doFlip(){ if(cookPct<38) return document.getElementById("cookLog").textContent="Tunggu wajan lebih panas!"; flipped=true; flipAnim=1; audio.sizzle(); document.getElementById("cookLog").textContent="Dibalik! Angkat pas zona hijau."; }
-document.getElementById("openCook").onclick=()=>{ chopCount=0;flipped=false;frying=false;cookPct=0;fryMesh.visible=false;document.getElementById("cookModal").classList.add("open"); };
-document.getElementById("closeCook").onclick=()=>{ document.getElementById("cookModal").classList.remove("open"); frying=false; };
-document.getElementById("bChop").onclick=()=>{ audio.chop(); chopCount=Math.min(5,chopCount+1); cookPct=chopCount*10; document.getElementById("cookStep").textContent=chopCount>=5?"2. Goreng & Balik":"1. Potong "+chopCount+"/5"; if(chopCount>=5){frying=true;fryMesh.visible=true;} };
-document.getElementById("bFlip").onclick=doFlip;
-document.getElementById("bPour").onclick=()=>{ const s=document.getElementById("sachetSel").value; tray.push(s); rebuildTray(); audio.click(); document.getElementById("cookLog").textContent="Sachet "+s+" dituang!"; };
-document.getElementById("bDone").onclick=()=>{ const d=document.getElementById("dishSel").value; tray.push(d); rebuildTray(); frying=false; fryMesh.visible=false; document.getElementById("cookModal").classList.remove("open"); toast(d+" masuk nampan"); };
-addEventListener("keydown",e=>{ if(e.code==="Space"&&document.getElementById("cookModal").classList.contains("open")){e.preventDefault();doFlip();} });
-function finishPay(method){ const c=queue[activeIdx]; if(!c) return; const paid=Number(document.getElementById("cashPaid").value||c.price); if(method==="cash"&&paid<c.price) return toast("Uang cash kurang!"); const chg=method==="cash"?paid-c.price:0; const ok=c.want.every(w=>tray.includes(w)); st.money+=c.price; st.rating=ok?Math.min(5,Number((st.rating+.1).toFixed(1))):Math.max(1,Number((st.rating-.2).toFixed(1))); saveState(KEYS.warteg,st); syncCloud("warteg",st); audio.coin(); document.getElementById("reviewTxt").textContent=ok?c.name+': "Mantap! '+(method==="cash"?"Kembalian Rp "+chg.toLocaleString("id-ID"):"QRIS OK")+'" ⭐⭐⭐⭐⭐':c.name+': "Kurang sesuai." ⭐⭐'; tray=[]; rebuildTray(); if(c.dine){c.eating=5.5;queue.push(makeCustomer());}else{queue.splice(activeIdx,1);queue.push(makeCustomer());activeIdx=0;} rebuildPeople(); syncHud(); }
-document.getElementById("mPack").onclick=()=>{mode="bungkus";rebuildTray();}; document.getElementById("mDine").onclick=()=>{mode="dine";rebuildTray();};
-document.getElementById("payCash").onclick=()=>finishPay("cash"); document.getElementById("payQris").onclick=()=>finishPay("qris");
-document.getElementById("togDrawer").onclick=()=>document.getElementById("drawer").classList.toggle("open");
-document.getElementById("nextDay").onclick=()=>{st.day=(st.day%7)+1;saveState(KEYS.warteg,st);syncCloud("warteg",st);syncHud();toast("Day "+st.day);};
-queue=[makeCustomer(),makeCustomer(),makeCustomer(),makeCustomer()]; rebuildPeople(); rebuildTray(); renderOjol(); syncHud();
-let last=performance.now(); (function loop(now){ requestAnimationFrame(loop); const dt=Math.min(.05,(now-last)/1000); last=now; if(frying){ cookPct=Math.min(100,cookPct+dt*13); pan.position.x=-4.5+Math.sin(now*.03)*.08; fryMesh.position.x=pan.position.x; fryMat.color.setHSL(.09-(cookPct/100)*.07,.85,.56-(cookPct/100)*.34); for(let i=0;i<sCount;i++){ sPos[i*3+1]+=dt*1.9; if(sPos[i*3+1]>4.2||sPos[i*3+1]<1.4){sPos[i*3]=pan.position.x+(Math.random()-.5)*.9;sPos[i*3+1]=1.5;sPos[i*3+2]=-3.2+(Math.random()-.5)*.9;} } smoke.geometry.attributes.position.needsUpdate=true; } if(flipAnim>0){flipAnim=Math.max(0,flipAnim-dt*2.5);fryMesh.rotation.x+=dt*16;fryMesh.position.y=1.45+Math.sin(flipAnim*Math.PI)*.65;} document.getElementById("cookBar").style.width=cookPct+"%"; document.getElementById("cookPct").textContent=Math.round(cookPct)+"%"; controls.update(); renderer.render(scene,camera); })(last);
-// [My top 3 Simulator - module block 49]
-// [My top 3 Simulator - module block 50]
-// [My top 3 Simulator - module block 51]
-// [My top 3 Simulator - module block 52]
-// [My top 3 Simulator - module block 53]
-// [My top 3 Simulator - module block 54]
-// [My top 3 Simulator - module block 55]
-// [My top 3 Simulator - module block 56]
-// [My top 3 Simulator - module block 57]
-// [My top 3 Simulator - module block 58]
-// [My top 3 Simulator - module block 59]
-// [My top 3 Simulator - module block 60]
-// [My top 3 Simulator - module block 61]
-// [My top 3 Simulator - module block 62]
-// [My top 3 Simulator - module block 63]
-// [My top 3 Simulator - module block 64]
-// [My top 3 Simulator - module block 65]
-// [My top 3 Simulator - module block 66]
-// [My top 3 Simulator - module block 67]
-// [My top 3 Simulator - module block 68]
-// [My top 3 Simulator - module block 69]
-// [My top 3 Simulator - module block 70]
-// [My top 3 Simulator - module block 71]
-// [My top 3 Simulator - module block 72]
-// [My top 3 Simulator - module block 73]
-// [My top 3 Simulator - module block 74]
-// [My top 3 Simulator - module block 75]
-// [My top 3 Simulator - module block 76]
-// [My top 3 Simulator - module block 77]
-// [My top 3 Simulator - module block 78]
-// [My top 3 Simulator - module block 79]
-// [My top 3 Simulator - module block 80]
-// [My top 3 Simulator - module block 81]
-// [My top 3 Simulator - module block 82]
-// [My top 3 Simulator - module block 83]
-// [My top 3 Simulator - module block 84]
-// [My top 3 Simulator - module block 85]
-// [My top 3 Simulator - module block 86]
-// [My top 3 Simulator - module block 87]
-// [My top 3 Simulator - module block 88]
-// [My top 3 Simulator - module block 89]
-// [My top 3 Simulator - module block 90]
-// [My top 3 Simulator - module block 91]
-// [My top 3 Simulator - module block 92]
-// [My top 3 Simulator - module block 93]
-// [My top 3 Simulator - module block 94]
-// [My top 3 Simulator - module block 95]
-// [My top 3 Simulator - module block 96]
-// [My top 3 Simulator - module block 97]
-// [My top 3 Simulator - module block 98]
-// [My top 3 Simulator - module block 99]
-// [My top 3 Simulator - module block 100]
-// [My top 3 Simulator - module block 101]
-// [My top 3 Simulator - module block 102]
-// [My top 3 Simulator - module block 103]
-// [My top 3 Simulator - module block 104]
-// [My top 3 Simulator - module block 105]
-// [My top 3 Simulator - module block 106]
-// [My top 3 Simulator - module block 107]
-// [My top 3 Simulator - module block 108]
-// [My top 3 Simulator - module block 109]
-// [My top 3 Simulator - module block 110]
-// [My top 3 Simulator - module block 111]
-// [My top 3 Simulator - module block 112]
-// [My top 3 Simulator - module block 113]
-// [My top 3 Simulator - module block 114]
-// [My top 3 Simulator - module block 115]
-// [My top 3 Simulator - module block 116]
-// [My top 3 Simulator - module block 117]
-// [My top 3 Simulator - module block 118]
-// [My top 3 Simulator - module block 119]
-// [My top 3 Simulator - module block 120]
-// [My top 3 Simulator - module block 121]
-// [My top 3 Simulator - module block 122]
-// [My top 3 Simulator - module block 123]
-// [My top 3 Simulator - module block 124]
-// [My top 3 Simulator - module block 125]
-// [My top 3 Simulator - module block 126]
-// [My top 3 Simulator - module block 127]
-// [My top 3 Simulator - module block 128]
-// [My top 3 Simulator - module block 129]
-// [My top 3 Simulator - module block 130]
-// [My top 3 Simulator - module block 131]
-// [My top 3 Simulator - module block 132]
-// [My top 3 Simulator - module block 133]
-// [My top 3 Simulator - module block 134]
-// [My top 3 Simulator - module block 135]
-// [My top 3 Simulator - module block 136]
-// [My top 3 Simulator - module block 137]
-// [My top 3 Simulator - module block 138]
-// [My top 3 Simulator - module block 139]
-// [My top 3 Simulator - module block 140]
-// [My top 3 Simulator - module block 141]
-// [My top 3 Simulator - module block 142]
-// [My top 3 Simulator - module block 143]
-// [My top 3 Simulator - module block 144]
-// [My top 3 Simulator - module block 145]
-// [My top 3 Simulator - module block 146]
-// [My top 3 Simulator - module block 147]
-// [My top 3 Simulator - module block 148]
-// [My top 3 Simulator - module block 149]
-// [My top 3 Simulator - module block 150]
-// [My top 3 Simulator - module block 151]
-// [My top 3 Simulator - module block 152]
-// [My top 3 Simulator - module block 153]
-// [My top 3 Simulator - module block 154]
-// [My top 3 Simulator - module block 155]
-// [My top 3 Simulator - module block 156]
-// [My top 3 Simulator - module block 157]
-// [My top 3 Simulator - module block 158]
-// [My top 3 Simulator - module block 159]
-// [My top 3 Simulator - module block 160]
-// [My top 3 Simulator - module block 161]
-// [My top 3 Simulator - module block 162]
-// [My top 3 Simulator - module block 163]
-// [My top 3 Simulator - module block 164]
-// [My top 3 Simulator - module block 165]
-// [My top 3 Simulator - module block 166]
-// [My top 3 Simulator - module block 167]
-// [My top 3 Simulator - module block 168]
-// [My top 3 Simulator - module block 169]
-// [My top 3 Simulator - module block 170]
-// [My top 3 Simulator - module block 171]
-// [My top 3 Simulator - module block 172]
-// [My top 3 Simulator - module block 173]
-// [My top 3 Simulator - module block 174]
-// [My top 3 Simulator - module block 175]
-// [My top 3 Simulator - module block 176]
-// [My top 3 Simulator - module block 177]
-// [My top 3 Simulator - module block 178]
-// [My top 3 Simulator - module block 179]
-// [My top 3 Simulator - module block 180]
-// [My top 3 Simulator - module block 181]
-// [My top 3 Simulator - module block 182]
-// [My top 3 Simulator - module block 183]
-// [My top 3 Simulator - module block 184]
-// [My top 3 Simulator - module block 185]
-// [My top 3 Simulator - module block 186]
-// [My top 3 Simulator - module block 187]
-// [My top 3 Simulator - module block 188]
-// [My top 3 Simulator - module block 189]
-// [My top 3 Simulator - module block 190]
-// [My top 3 Simulator - module block 191]
-// [My top 3 Simulator - module block 192]
-// [My top 3 Simulator - module block 193]
-// [My top 3 Simulator - module block 194]
-// [My top 3 Simulator - module block 195]
-// [My top 3 Simulator - module block 196]
-// [My top 3 Simulator - module block 197]
-// [My top 3 Simulator - module block 198]
-// [My top 3 Simulator - module block 199]
-// [My top 3 Simulator - module block 200]
-// [My top 3 Simulator - module block 201]
-// [My top 3 Simulator - module block 202]
-// [My top 3 Simulator - module block 203]
-// [My top 3 Simulator - module block 204]
-// [My top 3 Simulator - module block 205]
-// [My top 3 Simulator - module block 206]
-// [My top 3 Simulator - module block 207]
-// [My top 3 Simulator - module block 208]
-// [My top 3 Simulator - module block 209]
-// [My top 3 Simulator - module block 210]
-// [My top 3 Simulator - module block 211]
-// [My top 3 Simulator - module block 212]
-// [My top 3 Simulator - module block 213]
-// [My top 3 Simulator - module block 214]
-// [My top 3 Simulator - module block 215]
-// [My top 3 Simulator - module block 216]
-// [My top 3 Simulator - module block 217]
-// [My top 3 Simulator - module block 218]
-// [My top 3 Simulator - module block 219]
-// [My top 3 Simulator - module block 220]
-// [My top 3 Simulator - module block 221]
-// [My top 3 Simulator - module block 222]
-// [My top 3 Simulator - module block 223]
-// [My top 3 Simulator - module block 224]
-// [My top 3 Simulator - module block 225]
-// [My top 3 Simulator - module block 226]
-// [My top 3 Simulator - module block 227]
-// [My top 3 Simulator - module block 228]
-// [My top 3 Simulator - module block 229]
-// [My top 3 Simulator - module block 230]
-// [My top 3 Simulator - module block 231]
-// [My top 3 Simulator - module block 232]
-// [My top 3 Simulator - module block 233]
-// [My top 3 Simulator - module block 234]
-// [My top 3 Simulator - module block 235]
-// [My top 3 Simulator - module block 236]
-// [My top 3 Simulator - module block 237]
-// [My top 3 Simulator - module block 238]
-// [My top 3 Simulator - module block 239]
-// [My top 3 Simulator - module block 240]
-// [My top 3 Simulator - module block 241]
-// [My top 3 Simulator - module block 242]
-// [My top 3 Simulator - module block 243]
-// [My top 3 Simulator - module block 244]
-// [My top 3 Simulator - module block 245]
-// [My top 3 Simulator - module block 246]
-// [My top 3 Simulator - module block 247]
-// [My top 3 Simulator - module block 248]
-// [My top 3 Simulator - module block 249]
-// [My top 3 Simulator - module block 250]
-// [My top 3 Simulator - module block 251]
-// [My top 3 Simulator - module block 252]
-// [My top 3 Simulator - module block 253]
-// [My top 3 Simulator - module block 254]
-// [My top 3 Simulator - module block 255]
-// [My top 3 Simulator - module block 256]
-// [My top 3 Simulator - module block 257]
-// [My top 3 Simulator - module block 258]
-// [My top 3 Simulator - module block 259]
-// [My top 3 Simulator - module block 260]
-// [My top 3 Simulator - module block 261]
-// [My top 3 Simulator - module block 262]
-// [My top 3 Simulator - module block 263]
-// [My top 3 Simulator - module block 264]
-// [My top 3 Simulator - module block 265]
-// [My top 3 Simulator - module block 266]
-// [My top 3 Simulator - module block 267]
-// [My top 3 Simulator - module block 268]
-// [My top 3 Simulator - module block 269]
-// [My top 3 Simulator - module block 270]
-// [My top 3 Simulator - module block 271]
-// [My top 3 Simulator - module block 272]
-// [My top 3 Simulator - module block 273]
-// [My top 3 Simulator - module block 274]
-// [My top 3 Simulator - module block 275]
-// [My top 3 Simulator - module block 276]
-// [My top 3 Simulator - module block 277]
-// [My top 3 Simulator - module block 278]
-// [My top 3 Simulator - module block 279]
-// [My top 3 Simulator - module block 280]
-// [My top 3 Simulator - module block 281]
-// [My top 3 Simulator - module block 282]
-// [My top 3 Simulator - module block 283]
-// [My top 3 Simulator - module block 284]
-// [My top 3 Simulator - module block 285]
-// [My top 3 Simulator - module block 286]
-// [My top 3 Simulator - module block 287]
-// [My top 3 Simulator - module block 288]
-// [My top 3 Simulator - module block 289]
-// [My top 3 Simulator - module block 290]
-// [My top 3 Simulator - module block 291]
-// [My top 3 Simulator - module block 292]
-// [My top 3 Simulator - module block 293]
-// [My top 3 Simulator - module block 294]
-// [My top 3 Simulator - module block 295]
-// [My top 3 Simulator - module block 296]
-// [My top 3 Simulator - module block 297]
-// [My top 3 Simulator - module block 298]
-// [My top 3 Simulator - module block 299]
-// [My top 3 Simulator - module block 300]
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), 0.04).texture;
+const controls = new OrbitControls(camera, renderer.domElement); controls.enableDamping = true; controls.target.set(0, 1.5, 0);
+addEventListener("resize", () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
+
+scene.add(new THREE.HemisphereLight(0xfffbeb, 0x7c2d12, 1.4));
+const sun = new THREE.DirectionalLight(0xffedd5, 2.0); sun.position.set(16, 26, 14); sun.castShadow = true; scene.add(sun);
+
+const ground = new THREE.Mesh(new THREE.BoxGeometry(44, 0.5, 36), new THREE.MeshStandardMaterial({ color: 0x86efac, roughness: 0.85 })); ground.position.y = -0.25; ground.receiveShadow = true; scene.add(ground);
+const floor = new THREE.Mesh(new THREE.BoxGeometry(20, 0.4, 15), new THREE.MeshStandardMaterial({ color: 0xfef3c7, roughness: 0.35 })); floor.position.set(0, 0.05, 0); floor.receiveShadow = true; scene.add(floor);
+const canopy = new THREE.Mesh(new THREE.BoxGeometry(21, 0.35, 6.2), new THREE.MeshStandardMaterial({ color: 0xe11d48 })); canopy.position.set(0, 4.6, 5.2); canopy.rotation.x = 0.14; scene.add(canopy);
+const counter = new THREE.Mesh(new THREE.BoxGeometry(10.6, 1.15, 1.6), new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.5 })); counter.position.set(0, 0.65, 0.8); counter.castShadow = true; scene.add(counter);
+const pan = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.72, 0.22, 24), new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.85, roughness: 0.2 })); pan.position.set(-4.5, 1.25, -3.2); scene.add(pan);
+const fryMat = new THREE.MeshStandardMaterial({ color: 0xfef08a, roughness: 0.45 });
+const fryMesh = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.45, 8, 12), fryMat); fryMesh.position.set(-4.5, 1.45, -3.2); fryMesh.visible = false; scene.add(fryMesh);
+const trayGroup = new THREE.Group(); trayGroup.position.set(0, 1.32, 0.8); scene.add(trayGroup);
+
+const sCount = 40, sPos = new Float32Array(sCount * 3);
+const smoke = new THREE.Points(new THREE.BufferGeometry().setAttribute("position", new THREE.BufferAttribute(sPos, 3)), new THREE.PointsMaterial({ color: 0xffffff, size: 0.35, transparent: true, opacity: 0.6 }));
+scene.add(smoke);
+
+const chef = makeAnimeCharacter({ shirt: 0xffffff, hair: 0xe11d48, apron: 0xf97316, label: getPlayerName() });
+chef.position.set(-1.5, 0.25, -1.6); scene.add(chef);
+const crowdGroup = new THREE.Group(); scene.add(crowdGroup);
+const ojolGroup = new THREE.Group(); scene.add(ojolGroup);
+
+let st = loadState(KEYS.warteg, { day: 1, money: 250000, rating: 5.0 });
+let mode = "bungkus", tray = [], queue = [], activeIdx = 0, chopCount = 0, flipped = false, frying = false, cookPct = 0, flipAnim = 0;
+let ojolOrders = [
+  { app: "GrabFood", items: ["Nasi", "Ayam Goreng", "Nutrisari Jeruk"], fee: 34000 },
+  { app: "Sopifut", items: ["Nasi", "Ayam Bakar", "Es Teh Manis"], fee: 32000 }
+];
+
+function getMenu() { return DAY_MENUS[((st.day - 1) % 7) + 1]; }
+function makeCustomer() {
+  const m = getMenu();
+  return { name: NAMES[Math.floor(Math.random() * NAMES.length)], shirt: [0x2563eb, 0x16a34a, 0x9333ea, 0xe11d48][Math.floor(Math.random() * 4)], hair: [0x1e1b4b, 0x7c2d12, 0xdb2777, 0x0f766e][Math.floor(Math.random() * 4)], want: ["Nasi", m.items[1 + Math.floor(Math.random() * 2)], m.items[4 + Math.floor(Math.random() * 3)]], dine: Math.random() < 0.5, price: 25000, eating: 0 };
+}
+function rebuildPeople() {
+  while (crowdGroup.children.length) crowdGroup.remove(crowdGroup.children[0]);
+  queue.forEach((c, i) => {
+    const mesh = makeAnimeCharacter({ shirt: c.shirt, hair: c.hair, label: c.name });
+    if (c.eating > 0) mesh.position.set(i % 2 ? 6.5 : -6.5, 0.25, 5.4);
+    else { mesh.position.set(-3.2 + i * 2.1, 0.25, 3.3 + (i === activeIdx ? 0 : 1.3)); mesh.rotation.y = Math.PI; }
+    crowdGroup.add(mesh);
+  });
+  while (ojolGroup.children.length) ojolGroup.remove(ojolGroup.children[0]);
+  ojolOrders.forEach((o, i) => {
+    const drv = makeAnimeCharacter({ shirt: 0x16a34a, hair: 0x0f172a, jacket: o.app === "GrabFood" ? 0x16a34a : 0xf97316, label: o.app });
+    drv.position.set(-8.5 + i * 2.4, 0.25, 9.6); ojolGroup.add(drv);
+  });
+}
+function rebuildTray() {
+  while (trayGroup.children.length) trayGroup.remove(trayGroup.children[0]);
+  if (tray.length) {
+    const b = new THREE.Mesh(new THREE.BoxGeometry(mode === "bungkus" ? 2.5 : 2.9, mode === "bungkus" ? 0.26 : 0.08, 1.1), new THREE.MeshStandardMaterial({ color: mode === "bungkus" ? 0xfef3c7 : 0xe2e8f0 }));
+    trayGroup.add(b);
+  }
+  tray.forEach((it, i) => {
+    const drink = /nutrisari|teh|kopi|pop ice/i.test(it);
+    const col = /nutrisari/i.test(it) ? 0xf97316 : /pop ice/i.test(it) ? 0x7e22ce : /kopi/i.test(it) ? 0x3b1d0e : it === "Nasi" ? 0xffffff : 0xd97706;
+    const m = new THREE.Mesh(drink ? new THREE.CylinderGeometry(0.22, 0.16, 0.58, 14) : new THREE.BoxGeometry(0.46, 0.2, 0.46), new THREE.MeshStandardMaterial({ color: col }));
+    m.position.set(-0.95 + (i % 5) * 0.48, drink ? 0.36 : 0.2, i < 5 ? -0.15 : 0.18);
+    trayGroup.add(m);
+  });
+  document.getElementById("trayTxt").textContent = "[" + mode.toUpperCase() + "] " + (tray.length ? tray.join(" + ") : "Kosong");
+}
+function renderOjol() {
+  const el = document.getElementById("ojolList"); el.innerHTML = ojolOrders.length ? "" : "<div style='font-size:12px;opacity:.7'>Belum ada driver.</div>";
+  ojolOrders.forEach((o, i) => {
+    const div = document.createElement("div"); div.style.cssText = "background:#020617;padding:8px;border-radius:10px;margin-bottom:6px;font-size:12px;";
+    div.innerHTML = "<b>" + o.app + "</b> • " + o.items.join(" + ") + "<br/>";
+    const btn = document.createElement("button"); btn.type = "button"; btn.className = "btn active"; btn.textContent = "Serahkan";
+    btn.onclick = () => { audio.coin(); ojolOrders.splice(i, 1); st.money += o.fee; saveState(KEYS.warteg, st); syncCloud("warteg", st); rebuildPeople(); renderOjol(); syncHud(); toast(o.app + " terkirim!"); };
+    div.appendChild(btn); el.appendChild(div);
+  });
+}
+function syncHud() {
+  const m = getMenu();
+  document.getElementById("hDay").textContent = "Day " + st.day + "/7";
+  document.getElementById("hMoney").textContent = "Rp " + Number(st.money).toLocaleString("id-ID");
+  document.getElementById("hRating").textContent = "⭐ " + Number(st.rating).toFixed(1);
+  document.getElementById("storyTxt").textContent = m.story;
+  const ch = document.getElementById("menuChips"); ch.innerHTML = "";
+  m.items.forEach((it) => { const b = document.createElement("button"); b.type = "button"; b.className = "chip-btn"; b.textContent = "+ " + it; b.onclick = () => { audio.click(); tray.push(it); rebuildTray(); }; ch.appendChild(b); });
+  const c = queue[activeIdx];
+  document.getElementById("custHud").textContent = c ? c.name + " (" + (c.dine ? "Makan di tempat" : "Bungkus") + ") pesan: " + c.want.join(" + ") : "Antrean kosong";
+}
+
+function doFlip() { if (cookPct < 38) return document.getElementById("cookLog").textContent = "Tunggu wajan lebih panas!"; flipped = true; flipAnim = 1; audio.sizzle(); document.getElementById("cookLog").textContent = "Dibalik! Angkat pas zona hijau."; }
+document.getElementById("openCook").onclick = () => { chopCount = 0; flipped = false; frying = false; cookPct = 0; fryMesh.visible = false; document.getElementById("cookModal").classList.add("open"); };
+document.getElementById("closeCook").onclick = () => { document.getElementById("cookModal").classList.remove("open"); frying = false; };
+document.getElementById("bChop").onclick = () => { audio.chop(); chopCount = Math.min(5, chopCount + 1); cookPct = chopCount * 10; document.getElementById("cookStep").textContent = chopCount >= 5 ? "2. Goreng & Balik" : "1. Potong " + chopCount + "/5"; if (chopCount >= 5) { frying = true; fryMesh.visible = true; } };
+document.getElementById("bFlip").onclick = doFlip;
+document.getElementById("bPour").onclick = () => { const s = document.getElementById("sachetSel").value; tray.push(s); rebuildTray(); audio.click(); document.getElementById("cookLog").textContent = "Sachet " + s + " dituang!"; };
+document.getElementById("bDone").onclick = () => { const d = document.getElementById("dishSel").value; tray.push(d); rebuildTray(); frying = false; fryMesh.visible = false; document.getElementById("cookModal").classList.remove("open"); toast(d + " masuk nampan"); };
+addEventListener("keydown", (e) => { if (e.code === "Space" && document.getElementById("cookModal").classList.contains("open")) { e.preventDefault(); doFlip(); } });
+
+function finishPay(method) {
+  const c = queue[activeIdx]; if (!c) return;
+  const paid = Number(document.getElementById("cashPaid").value || c.price);
+  if (method === "cash" && paid < c.price) return toast("Uang cash kurang!");
+  const chg = method === "cash" ? paid - c.price : 0;
+  const ok = c.want.every((w) => tray.includes(w));
+  st.money += c.price;
+  st.rating = ok ? Math.min(5, Number((st.rating + 0.1).toFixed(1))) : Math.max(1, Number((st.rating - 0.2).toFixed(1)));
+  saveState(KEYS.warteg, st); syncCloud("warteg", st); audio.coin();
+  document.getElementById("reviewTxt").textContent = ok ? c.name + ': "Mantap! ' + (method === "cash" ? "Kembalian Rp " + chg.toLocaleString("id-ID") : "QRIS OK") + '" ⭐⭐⭐⭐⭐' : c.name + ': "Kurang sesuai." ⭐⭐';
+  tray = []; rebuildTray();
+  if (c.dine) { c.eating = 5.5; queue.push(makeCustomer()); } else { queue.splice(activeIdx, 1); queue.push(makeCustomer()); activeIdx = 0; }
+  rebuildPeople(); syncHud();
+}
+
+document.getElementById("mPack").onclick = () => { mode = "bungkus"; rebuildTray(); };
+document.getElementById("mDine").onclick = () => { mode = "dine"; rebuildTray(); };
+document.getElementById("payCash").onclick = () => finishPay("cash");
+document.getElementById("payQris").onclick = () => finishPay("qris");
+document.getElementById("togDrawer").onclick = () => document.getElementById("drawer").classList.toggle("open");
+document.getElementById("nextDay").onclick = () => { st.day = (st.day % 7) + 1; saveState(KEYS.warteg, st); syncCloud("warteg", st); syncHud(); toast("Day " + st.day); };
+
+queue = [makeCustomer(), makeCustomer(), makeCustomer(), makeCustomer()];
+rebuildPeople(); rebuildTray(); renderOjol(); syncHud();
+
+const clk = new THREE.Clock();
+(function loop() {
+  requestAnimationFrame(loop);
+  const dt = Math.min(0.05, clk.getDelta()), t = clk.elapsedTime;
+  animateAnimeWalk(chef, frying ? 0.8 : 0.2, t);
+  if (frying) {
+    cookPct = Math.min(100, cookPct + dt * 13);
+    pan.position.x = -4.5 + Math.sin(t * 18) * 0.08; fryMesh.position.x = pan.position.x;
+    fryMat.color.setHSL(0.09 - (cookPct / 100) * 0.07, 0.85, 0.56 - (cookPct / 100) * 0.34);
+    for (let i = 0; i < sCount; i++) { sPos[i * 3 + 1] += dt * 1.9; if (sPos[i * 3 + 1] > 4.2 || sPos[i * 3 + 1] < 1.4) { sPos[i * 3] = pan.position.x + (Math.random() - 0.5) * 0.9; sPos[i * 3 + 1] = 1.5; sPos[i * 3 + 2] = -3.2 + (Math.random() - 0.5) * 0.9; } }
+    smoke.geometry.attributes.position.needsUpdate = true;
+  }
+  if (flipAnim > 0) { flipAnim = Math.max(0, flipAnim - dt * 2.5); fryMesh.rotation.x += dt * 16; fryMesh.position.y = 1.45 + Math.sin(flipAnim * Math.PI) * 0.65; }
+  document.getElementById("cookBar").style.width = cookPct + "%";
+  document.getElementById("cookPct").textContent = Math.round(cookPct) + "%";
+  controls.update(); renderer.render(scene, camera);
+})();

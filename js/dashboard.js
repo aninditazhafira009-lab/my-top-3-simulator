@@ -1,300 +1,59 @@
-import { KEYS, getPlayerName, setPlayerName, getTheme, setTheme, loadState, saveState, toast, syncCloud } from "./audio-engine.js";
+import { KEYS, getPlayerName, setPlayerName, getTheme, setTheme, loadState, toast, syncCloud, makeAnimeCharacter, animateAnimeWalk } from "./audio-engine.js";
 const THREE = window.THREE;
-function applyTheme(t){ document.body.classList.remove("theme-sunset","theme-midnight"); if(t) document.body.classList.add(t); setTheme(t); document.querySelectorAll("[data-theme]").forEach(b=>b.classList.toggle("active",b.dataset.theme===t)); }
+
+function applyTheme(t) {
+  document.body.classList.remove("theme-sunset", "theme-midnight");
+  if (t) document.body.classList.add(t);
+  setTheme(t);
+  document.querySelectorAll("[data-theme]").forEach((b) => b.classList.toggle("active", b.dataset.theme === t));
+}
 applyTheme(getTheme());
-document.querySelectorAll("[data-theme]").forEach(b=>b.onclick=()=>{ applyTheme(b.dataset.theme); toast("Tema aktif"); syncCloud("hub",{theme:b.dataset.theme}); });
-const inp=document.getElementById("playerName"), badge=document.getElementById("greetBadge"); inp.value=getPlayerName(); badge.textContent="🍓 Halo, "+getPlayerName();
-document.getElementById("saveName").onclick=()=>{ setPlayerName(inp.value); badge.textContent="🍓 Halo, "+getPlayerName(); toast("Nama disimpan!"); syncCloud("hub",{name:getPlayerName()}); };
-document.getElementById("resetSave").onclick=()=>{ if(!confirm("Reset semua progres lokal?")) return; Object.values(KEYS).forEach(k=>localStorage.removeItem(k)); location.reload(); };
-const w=loadState(KEYS.warteg,{day:1,money:250000,rating:5.0}), s=loadState(KEYS.sims,{day:1,relationship:50}), d=loadState(KEYS.dragon,{realm:"air",score:0});
-document.getElementById("metaW").textContent="Day "+w.day+"/7 • Rp "+Number(w.money).toLocaleString("id-ID")+" • ⭐ "+Number(w.rating).toFixed(1);
-document.getElementById("metaS").textContent="Day "+s.day+" • Relasi "+Math.round(s.relationship)+"%";
-document.getElementById("metaD").textContent=String(d.realm).toUpperCase()+" • Skor "+d.score;
-function preview(id, fn){ const cv=document.getElementById(id); if(!cv||!THREE) return; const r=new THREE.WebGLRenderer({canvas:cv,antialias:true}); r.setPixelRatio(Math.min(devicePixelRatio||1,2)); const sc=new THREE.Scene(), cam=new THREE.PerspectiveCamera(44,(cv.clientWidth||350)/215,.1,100); const tick=fn(sc,cam); const rs=()=>{ cam.aspect=(cv.clientWidth||350)/(cv.clientHeight||215); cam.updateProjectionMatrix(); r.setSize(cv.clientWidth||350,cv.clientHeight||215,false); }; rs(); addEventListener("resize",rs); const clk=new THREE.Clock(); (function loop(){ requestAnimationFrame(loop); tick(clk.getElapsedTime()); r.render(sc,cam); })(); }
-preview("pvW",(sc,cam)=>{ sc.background=new THREE.Color(0xfde68a); cam.position.set(7.5,5.2,8.4); cam.lookAt(0,1.2,0); sc.add(new THREE.HemisphereLight(0xfffbeb,0x9a3412,1.4)); const st=new THREE.Mesh(new THREE.BoxGeometry(5.6,2.2,3.2),new THREE.MeshStandardMaterial({color:0xfff7ed})); st.position.y=1.1; const rf=new THREE.Mesh(new THREE.BoxGeometry(6.2,.35,3.9),new THREE.MeshStandardMaterial({color:0xf43f5e})); rf.position.y=2.4; const pan=new THREE.Mesh(new THREE.TorusGeometry(1.1,.22,12,24),new THREE.MeshStandardMaterial({color:0xf59e0b,metalness:.7,roughness:.2})); pan.rotation.x=Math.PI/2; pan.position.set(0,3.3,0); sc.add(st,rf,pan); return t=>{ pan.rotation.z=t*1.6; pan.position.y=3.3+Math.sin(t*3)*.16; }; });
-preview("pvS",(sc,cam)=>{ sc.background=new THREE.Color(0xbae6fd); cam.position.set(8,5.8,8.5); cam.lookAt(0,1.1,0); sc.add(new THREE.HemisphereLight(0xffffff,0x334155,1.4)); const h=new THREE.Mesh(new THREE.BoxGeometry(4.2,2.3,3.4),new THREE.MeshStandardMaterial({color:0xfff1f2})); h.position.y=1.15; const g=new THREE.Mesh(new THREE.OctahedronGeometry(.65,0),new THREE.MeshStandardMaterial({color:0x34d399,emissive:0x059669})); g.position.y=3.4; sc.add(h,g); return t=>{ g.rotation.y=t*2.5; g.position.y=3.4+Math.sin(t*3)*.25; }; });
-preview("pvD",(sc,cam)=>{ sc.background=new THREE.Color(0x0f172a); cam.position.set(0,3.4,10.5); cam.lookAt(0,1,0); sc.add(new THREE.HemisphereLight(0x7dd3fc,0x0f172a,1.5)); const b=new THREE.Mesh(new THREE.CapsuleGeometry(.75,3.2,8,12),new THREE.MeshStandardMaterial({color:0x38bdf8,metalness:.4,roughness:.22})); b.rotation.x=Math.PI/2; const wL=new THREE.Mesh(new THREE.BoxGeometry(4.8,.14,2),new THREE.MeshStandardMaterial({color:0xf472b6})); wL.position.set(-2.7,.4,0); const wR=wL.clone(); wR.position.x=2.7; const g=new THREE.Group(); g.add(b,wL,wR); sc.add(g); return t=>{ g.position.y=1+Math.sin(t*2.2)*.5; const f=Math.sin(t*6)*.55; wL.rotation.z=f; wR.rotation.z=-f; }; });
-// [My top 3 Simulator - module block 17]
-// [My top 3 Simulator - module block 18]
-// [My top 3 Simulator - module block 19]
-// [My top 3 Simulator - module block 20]
-// [My top 3 Simulator - module block 21]
-// [My top 3 Simulator - module block 22]
-// [My top 3 Simulator - module block 23]
-// [My top 3 Simulator - module block 24]
-// [My top 3 Simulator - module block 25]
-// [My top 3 Simulator - module block 26]
-// [My top 3 Simulator - module block 27]
-// [My top 3 Simulator - module block 28]
-// [My top 3 Simulator - module block 29]
-// [My top 3 Simulator - module block 30]
-// [My top 3 Simulator - module block 31]
-// [My top 3 Simulator - module block 32]
-// [My top 3 Simulator - module block 33]
-// [My top 3 Simulator - module block 34]
-// [My top 3 Simulator - module block 35]
-// [My top 3 Simulator - module block 36]
-// [My top 3 Simulator - module block 37]
-// [My top 3 Simulator - module block 38]
-// [My top 3 Simulator - module block 39]
-// [My top 3 Simulator - module block 40]
-// [My top 3 Simulator - module block 41]
-// [My top 3 Simulator - module block 42]
-// [My top 3 Simulator - module block 43]
-// [My top 3 Simulator - module block 44]
-// [My top 3 Simulator - module block 45]
-// [My top 3 Simulator - module block 46]
-// [My top 3 Simulator - module block 47]
-// [My top 3 Simulator - module block 48]
-// [My top 3 Simulator - module block 49]
-// [My top 3 Simulator - module block 50]
-// [My top 3 Simulator - module block 51]
-// [My top 3 Simulator - module block 52]
-// [My top 3 Simulator - module block 53]
-// [My top 3 Simulator - module block 54]
-// [My top 3 Simulator - module block 55]
-// [My top 3 Simulator - module block 56]
-// [My top 3 Simulator - module block 57]
-// [My top 3 Simulator - module block 58]
-// [My top 3 Simulator - module block 59]
-// [My top 3 Simulator - module block 60]
-// [My top 3 Simulator - module block 61]
-// [My top 3 Simulator - module block 62]
-// [My top 3 Simulator - module block 63]
-// [My top 3 Simulator - module block 64]
-// [My top 3 Simulator - module block 65]
-// [My top 3 Simulator - module block 66]
-// [My top 3 Simulator - module block 67]
-// [My top 3 Simulator - module block 68]
-// [My top 3 Simulator - module block 69]
-// [My top 3 Simulator - module block 70]
-// [My top 3 Simulator - module block 71]
-// [My top 3 Simulator - module block 72]
-// [My top 3 Simulator - module block 73]
-// [My top 3 Simulator - module block 74]
-// [My top 3 Simulator - module block 75]
-// [My top 3 Simulator - module block 76]
-// [My top 3 Simulator - module block 77]
-// [My top 3 Simulator - module block 78]
-// [My top 3 Simulator - module block 79]
-// [My top 3 Simulator - module block 80]
-// [My top 3 Simulator - module block 81]
-// [My top 3 Simulator - module block 82]
-// [My top 3 Simulator - module block 83]
-// [My top 3 Simulator - module block 84]
-// [My top 3 Simulator - module block 85]
-// [My top 3 Simulator - module block 86]
-// [My top 3 Simulator - module block 87]
-// [My top 3 Simulator - module block 88]
-// [My top 3 Simulator - module block 89]
-// [My top 3 Simulator - module block 90]
-// [My top 3 Simulator - module block 91]
-// [My top 3 Simulator - module block 92]
-// [My top 3 Simulator - module block 93]
-// [My top 3 Simulator - module block 94]
-// [My top 3 Simulator - module block 95]
-// [My top 3 Simulator - module block 96]
-// [My top 3 Simulator - module block 97]
-// [My top 3 Simulator - module block 98]
-// [My top 3 Simulator - module block 99]
-// [My top 3 Simulator - module block 100]
-// [My top 3 Simulator - module block 101]
-// [My top 3 Simulator - module block 102]
-// [My top 3 Simulator - module block 103]
-// [My top 3 Simulator - module block 104]
-// [My top 3 Simulator - module block 105]
-// [My top 3 Simulator - module block 106]
-// [My top 3 Simulator - module block 107]
-// [My top 3 Simulator - module block 108]
-// [My top 3 Simulator - module block 109]
-// [My top 3 Simulator - module block 110]
-// [My top 3 Simulator - module block 111]
-// [My top 3 Simulator - module block 112]
-// [My top 3 Simulator - module block 113]
-// [My top 3 Simulator - module block 114]
-// [My top 3 Simulator - module block 115]
-// [My top 3 Simulator - module block 116]
-// [My top 3 Simulator - module block 117]
-// [My top 3 Simulator - module block 118]
-// [My top 3 Simulator - module block 119]
-// [My top 3 Simulator - module block 120]
-// [My top 3 Simulator - module block 121]
-// [My top 3 Simulator - module block 122]
-// [My top 3 Simulator - module block 123]
-// [My top 3 Simulator - module block 124]
-// [My top 3 Simulator - module block 125]
-// [My top 3 Simulator - module block 126]
-// [My top 3 Simulator - module block 127]
-// [My top 3 Simulator - module block 128]
-// [My top 3 Simulator - module block 129]
-// [My top 3 Simulator - module block 130]
-// [My top 3 Simulator - module block 131]
-// [My top 3 Simulator - module block 132]
-// [My top 3 Simulator - module block 133]
-// [My top 3 Simulator - module block 134]
-// [My top 3 Simulator - module block 135]
-// [My top 3 Simulator - module block 136]
-// [My top 3 Simulator - module block 137]
-// [My top 3 Simulator - module block 138]
-// [My top 3 Simulator - module block 139]
-// [My top 3 Simulator - module block 140]
-// [My top 3 Simulator - module block 141]
-// [My top 3 Simulator - module block 142]
-// [My top 3 Simulator - module block 143]
-// [My top 3 Simulator - module block 144]
-// [My top 3 Simulator - module block 145]
-// [My top 3 Simulator - module block 146]
-// [My top 3 Simulator - module block 147]
-// [My top 3 Simulator - module block 148]
-// [My top 3 Simulator - module block 149]
-// [My top 3 Simulator - module block 150]
-// [My top 3 Simulator - module block 151]
-// [My top 3 Simulator - module block 152]
-// [My top 3 Simulator - module block 153]
-// [My top 3 Simulator - module block 154]
-// [My top 3 Simulator - module block 155]
-// [My top 3 Simulator - module block 156]
-// [My top 3 Simulator - module block 157]
-// [My top 3 Simulator - module block 158]
-// [My top 3 Simulator - module block 159]
-// [My top 3 Simulator - module block 160]
-// [My top 3 Simulator - module block 161]
-// [My top 3 Simulator - module block 162]
-// [My top 3 Simulator - module block 163]
-// [My top 3 Simulator - module block 164]
-// [My top 3 Simulator - module block 165]
-// [My top 3 Simulator - module block 166]
-// [My top 3 Simulator - module block 167]
-// [My top 3 Simulator - module block 168]
-// [My top 3 Simulator - module block 169]
-// [My top 3 Simulator - module block 170]
-// [My top 3 Simulator - module block 171]
-// [My top 3 Simulator - module block 172]
-// [My top 3 Simulator - module block 173]
-// [My top 3 Simulator - module block 174]
-// [My top 3 Simulator - module block 175]
-// [My top 3 Simulator - module block 176]
-// [My top 3 Simulator - module block 177]
-// [My top 3 Simulator - module block 178]
-// [My top 3 Simulator - module block 179]
-// [My top 3 Simulator - module block 180]
-// [My top 3 Simulator - module block 181]
-// [My top 3 Simulator - module block 182]
-// [My top 3 Simulator - module block 183]
-// [My top 3 Simulator - module block 184]
-// [My top 3 Simulator - module block 185]
-// [My top 3 Simulator - module block 186]
-// [My top 3 Simulator - module block 187]
-// [My top 3 Simulator - module block 188]
-// [My top 3 Simulator - module block 189]
-// [My top 3 Simulator - module block 190]
-// [My top 3 Simulator - module block 191]
-// [My top 3 Simulator - module block 192]
-// [My top 3 Simulator - module block 193]
-// [My top 3 Simulator - module block 194]
-// [My top 3 Simulator - module block 195]
-// [My top 3 Simulator - module block 196]
-// [My top 3 Simulator - module block 197]
-// [My top 3 Simulator - module block 198]
-// [My top 3 Simulator - module block 199]
-// [My top 3 Simulator - module block 200]
-// [My top 3 Simulator - module block 201]
-// [My top 3 Simulator - module block 202]
-// [My top 3 Simulator - module block 203]
-// [My top 3 Simulator - module block 204]
-// [My top 3 Simulator - module block 205]
-// [My top 3 Simulator - module block 206]
-// [My top 3 Simulator - module block 207]
-// [My top 3 Simulator - module block 208]
-// [My top 3 Simulator - module block 209]
-// [My top 3 Simulator - module block 210]
-// [My top 3 Simulator - module block 211]
-// [My top 3 Simulator - module block 212]
-// [My top 3 Simulator - module block 213]
-// [My top 3 Simulator - module block 214]
-// [My top 3 Simulator - module block 215]
-// [My top 3 Simulator - module block 216]
-// [My top 3 Simulator - module block 217]
-// [My top 3 Simulator - module block 218]
-// [My top 3 Simulator - module block 219]
-// [My top 3 Simulator - module block 220]
-// [My top 3 Simulator - module block 221]
-// [My top 3 Simulator - module block 222]
-// [My top 3 Simulator - module block 223]
-// [My top 3 Simulator - module block 224]
-// [My top 3 Simulator - module block 225]
-// [My top 3 Simulator - module block 226]
-// [My top 3 Simulator - module block 227]
-// [My top 3 Simulator - module block 228]
-// [My top 3 Simulator - module block 229]
-// [My top 3 Simulator - module block 230]
-// [My top 3 Simulator - module block 231]
-// [My top 3 Simulator - module block 232]
-// [My top 3 Simulator - module block 233]
-// [My top 3 Simulator - module block 234]
-// [My top 3 Simulator - module block 235]
-// [My top 3 Simulator - module block 236]
-// [My top 3 Simulator - module block 237]
-// [My top 3 Simulator - module block 238]
-// [My top 3 Simulator - module block 239]
-// [My top 3 Simulator - module block 240]
-// [My top 3 Simulator - module block 241]
-// [My top 3 Simulator - module block 242]
-// [My top 3 Simulator - module block 243]
-// [My top 3 Simulator - module block 244]
-// [My top 3 Simulator - module block 245]
-// [My top 3 Simulator - module block 246]
-// [My top 3 Simulator - module block 247]
-// [My top 3 Simulator - module block 248]
-// [My top 3 Simulator - module block 249]
-// [My top 3 Simulator - module block 250]
-// [My top 3 Simulator - module block 251]
-// [My top 3 Simulator - module block 252]
-// [My top 3 Simulator - module block 253]
-// [My top 3 Simulator - module block 254]
-// [My top 3 Simulator - module block 255]
-// [My top 3 Simulator - module block 256]
-// [My top 3 Simulator - module block 257]
-// [My top 3 Simulator - module block 258]
-// [My top 3 Simulator - module block 259]
-// [My top 3 Simulator - module block 260]
-// [My top 3 Simulator - module block 261]
-// [My top 3 Simulator - module block 262]
-// [My top 3 Simulator - module block 263]
-// [My top 3 Simulator - module block 264]
-// [My top 3 Simulator - module block 265]
-// [My top 3 Simulator - module block 266]
-// [My top 3 Simulator - module block 267]
-// [My top 3 Simulator - module block 268]
-// [My top 3 Simulator - module block 269]
-// [My top 3 Simulator - module block 270]
-// [My top 3 Simulator - module block 271]
-// [My top 3 Simulator - module block 272]
-// [My top 3 Simulator - module block 273]
-// [My top 3 Simulator - module block 274]
-// [My top 3 Simulator - module block 275]
-// [My top 3 Simulator - module block 276]
-// [My top 3 Simulator - module block 277]
-// [My top 3 Simulator - module block 278]
-// [My top 3 Simulator - module block 279]
-// [My top 3 Simulator - module block 280]
-// [My top 3 Simulator - module block 281]
-// [My top 3 Simulator - module block 282]
-// [My top 3 Simulator - module block 283]
-// [My top 3 Simulator - module block 284]
-// [My top 3 Simulator - module block 285]
-// [My top 3 Simulator - module block 286]
-// [My top 3 Simulator - module block 287]
-// [My top 3 Simulator - module block 288]
-// [My top 3 Simulator - module block 289]
-// [My top 3 Simulator - module block 290]
-// [My top 3 Simulator - module block 291]
-// [My top 3 Simulator - module block 292]
-// [My top 3 Simulator - module block 293]
-// [My top 3 Simulator - module block 294]
-// [My top 3 Simulator - module block 295]
-// [My top 3 Simulator - module block 296]
-// [My top 3 Simulator - module block 297]
-// [My top 3 Simulator - module block 298]
-// [My top 3 Simulator - module block 299]
-// [My top 3 Simulator - module block 300]
+document.querySelectorAll("[data-theme]").forEach((b) => b.onclick = () => { applyTheme(b.dataset.theme); toast("Tema aktif"); syncCloud("hub", { theme: b.dataset.theme }); });
+
+const inp = document.getElementById("playerName"), badge = document.getElementById("greetBadge");
+inp.value = getPlayerName();
+badge.textContent = "🍓 Halo, " + getPlayerName();
+document.getElementById("saveName").onclick = () => { setPlayerName(inp.value); badge.textContent = "🍓 Halo, " + getPlayerName(); toast("Nama disimpan!"); syncCloud("hub", { name: getPlayerName() }); };
+document.getElementById("resetSave").onclick = () => { if (!confirm("Reset progres lokal?")) return; Object.values(KEYS).forEach((k) => localStorage.removeItem(k)); location.reload(); };
+
+const w = loadState(KEYS.warteg, { day: 1, money: 250000, rating: 5.0 });
+const s = loadState(KEYS.sims, { day: 1, relationship: 50 });
+const d = loadState(KEYS.dragon, { realm: "air", score: 0 });
+document.getElementById("metaW").textContent = "Day " + w.day + "/7 • Rp " + Number(w.money).toLocaleString("id-ID") + " • ⭐ " + Number(w.rating).toFixed(1);
+document.getElementById("metaS").textContent = "Day " + s.day + " • Relasi " + Math.round(s.relationship) + "%";
+document.getElementById("metaD").textContent = String(d.realm).toUpperCase() + " • Skor " + d.score;
+
+function preview(id, fn) {
+  const cv = document.getElementById(id); if (!cv || !THREE) return;
+  const r = new THREE.WebGLRenderer({ canvas: cv, antialias: true }); r.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  const sc = new THREE.Scene(), cam = new THREE.PerspectiveCamera(44, (cv.clientWidth || 350) / 220, 0.1, 100);
+  const tick = fn(sc, cam);
+  const rs = () => { cam.aspect = (cv.clientWidth || 350) / (cv.clientHeight || 220); cam.updateProjectionMatrix(); r.setSize(cv.clientWidth || 350, cv.clientHeight || 220, false); };
+  rs(); addEventListener("resize", rs);
+  const clk = new THREE.Clock();
+  (function loop() { requestAnimationFrame(loop); tick(clk.getElapsedTime()); r.render(sc, cam); })();
+}
+
+preview("pvW", (sc, cam) => {
+  sc.background = new THREE.Color(0xfde68a); cam.position.set(0, 2.4, 7.2); cam.lookAt(0, 1.4, 0);
+  sc.add(new THREE.HemisphereLight(0xfffbeb, 0x9a3412, 1.5), new THREE.DirectionalLight(0xffedd5, 1.6));
+  const chef = makeAnimeCharacter({ shirt: 0xffffff, hair: 0xe11d48, apron: 0xf97316, scale: 1.05 });
+  chef.position.set(0, 0, 0); sc.add(chef);
+  return (t) => animateAnimeWalk(chef, 0.45, t);
+});
+preview("pvS", (sc, cam) => {
+  sc.background = new THREE.Color(0xbae6fd); cam.position.set(0, 2.4, 7.2); cam.lookAt(0, 1.4, 0);
+  sc.add(new THREE.HemisphereLight(0xffffff, 0x334155, 1.5));
+  const girl = makeAnimeCharacter({ shirt: 0xf472b6, hair: 0x38bdf8, scale: 1.05 });
+  girl.position.set(0, 0, 0); sc.add(girl);
+  return (t) => animateAnimeWalk(girl, 0.35, t);
+});
+preview("pvD", (sc, cam) => {
+  sc.background = new THREE.Color(0x0f172a); cam.position.set(0, 3.4, 10.5); cam.lookAt(0, 1, 0);
+  sc.add(new THREE.HemisphereLight(0x7dd3fc, 0x0f172a, 1.5));
+  const b = new THREE.Mesh(new THREE.CapsuleGeometry(0.75, 3.2, 8, 12), new THREE.MeshToonMaterial({ color: 0x38bdf8 })); b.rotation.x = Math.PI / 2;
+  const wL = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.14, 2), new THREE.MeshToonMaterial({ color: 0xf472b6 })); wL.position.set(-2.7, 0.4, 0);
+  const wR = wL.clone(); wR.position.x = 2.7;
+  const g = new THREE.Group(); g.add(b, wL, wR); sc.add(g);
+  return (t) => { g.position.y = 1 + Math.sin(t * 2.2) * 0.5; const f = Math.sin(t * 6) * 0.55; wL.rotation.z = f; wR.rotation.z = -f; };
+});
