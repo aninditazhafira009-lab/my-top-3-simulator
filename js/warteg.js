@@ -20,7 +20,6 @@ applyTheme(st.ui_theme);
 const tex = texturesPack();
 const { scene, camera, renderer, controls } = makeStage(document.getElementById("stage"), { sky: 0xf7d7a8, camPos: [9.5, 6.2, 11.5], target: [0, 1.3, 0] });
 
-// Warung detail: lantai keramik, meja kayu serat, etalase kaca, wajan stainless + minyak, meja makan
 const floor = new THREE.Mesh(new THREE.BoxGeometry(22, 0.35, 16), new THREE.MeshStandardMaterial({ map: tex.tile, roughness: 0.35 }));
 floor.position.y = -0.17; floor.receiveShadow = true; scene.add(floor);
 const backWall = new THREE.Mesh(new THREE.BoxGeometry(16, 4.4, 0.35), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.7 }));
@@ -35,7 +34,6 @@ pan.position.set(-4.2, 1.05, -2.6); pan.castShadow = true; scene.add(pan);
 const oil = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 0.04, 24), new THREE.MeshPhysicalMaterial({ color: 0xfbbf24, roughness: 0.08, transmission: 0.35 }));
 oil.position.set(-4.2, 1.13, -2.6); scene.add(oil);
 
-// Objek gorengan nyata di atas wajan (berubah warna sesuai kematangan)
 const fryMat = new THREE.MeshStandardMaterial({ map: tex.crispy, color: 0xf3e8d2, roughness: 0.55 });
 const fryFood = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 0.45, 8, 14), fryMat);
 fryFood.rotation.z = Math.PI / 2.2; fryFood.position.set(-4.2, 1.28, -2.6); fryFood.visible = false; scene.add(fryFood);
@@ -63,8 +61,15 @@ const chef = makePerson(0xffffff, 0xea580c); chef.position.set(-1.5, 0, -1.2); s
 let custMesh = makePerson(0x2563eb); custMesh.position.set(0, 0, 3.2); custMesh.rotation.y = Math.PI; scene.add(custMesh);
 
 let tray = [], mode = "bungkus", cookPct = 0, fryingActive = false, flipAnim = 0, customer = null, onlineOrders = [];
+let mamaStage = "chop", chopCount = 0, flipped = false;
 const keys = {};
-addEventListener("keydown", (e) => { keys[e.key.toLowerCase()] = true; if (e.code === "Space" && fryFood.visible) { flipAnim = 1; toast("Aduk wajan!"); } });
+addEventListener("keydown", (e) => {
+  keys[e.key.toLowerCase()] = true;
+  if (e.code === "Space") {
+    if (document.getElementById("mamaModal").classList.contains("open")) { e.preventDefault(); doFlip(); }
+    else if (fryFood.visible) { flipAnim = 1; toast("Aduk wajan!"); }
+  }
+});
 addEventListener("keyup", (e) => { keys[e.key.toLowerCase()] = false; });
 
 function getDayMenu() { return DAY_MENUS[((st.warteg_day - 1) % 7) + 1]; }
@@ -125,6 +130,30 @@ function syncHud() {
   document.getElementById("hRating").textContent = "? " + Number(st.warteg_rating).toFixed(1);
 }
 
+// Cooking Mama loop
+function resetMama() { mamaStage = "chop"; chopCount = 0; flipped = false; cookPct = 0; fryingActive = false; document.getElementById("mamaStepTxt").textContent = "Tahap 1/3: Tekan Potong 5x!"; document.getElementById("mamaFeedback").textContent = ""; }
+function doFlip() {
+  if (cookPct < 45) { document.getElementById("mamaFeedback").textContent = "Belum cukup panas untuk dibalik!"; return; }
+  flipped = true; flipAnim = 1; document.getElementById("mamaFeedback").textContent = "Sip! Sisi matang merata. Angkat pas di zona hijau (62?86%)!";
+}
+document.getElementById("openMama").onclick = () => { resetMama(); document.getElementById("mamaModal").classList.add("open"); };
+document.getElementById("closeMama").onclick = () => { document.getElementById("mamaModal").classList.remove("open"); fryingActive = false; };
+document.getElementById("mamaChop").onclick = () => {
+  chopCount = Math.min(5, chopCount + 1);
+  cookPct = chopCount * 10;
+  document.getElementById("mamaFeedback").textContent = `Potong ${chopCount}/5 ? ${chopCount >= 5 ? "Lanjut tekan Balik/Aduk saat masuk zona hijau!" : "Terus potong..."}`;
+  if (chopCount >= 5) { fryingActive = true; fryFood.visible = true; }
+};
+document.getElementById("mamaFlip").onclick = doFlip;
+document.getElementById("mamaPlate").onclick = () => {
+  const dish = document.getElementById("mamaDish").value;
+  const inSweet = cookPct >= 62 && cookPct <= 86;
+  tray.push(dish); rebuildTray3D();
+  fryingActive = false; fryFood.visible = false;
+  document.getElementById("mamaModal").classList.remove("open");
+  showToast(inSweet && flipped ? `Sempurna! ${dish} masuk nampan` : `${dish} diangkat (${inSweet ? "belum dibalik" : "kurang pas matang"})`);
+};
+
 async function pay(method) {
   if (!customer) return;
   const ok = customer.want.every((w) => tray.includes(w));
@@ -143,7 +172,6 @@ async function pay(method) {
   if (customer.custMode === "dine") { customer.eating = 4.5; custMesh.position.set(5.2, 0, 4.8); } else spawnCustomer();
 }
 
-document.getElementById("btnCook").onclick = () => { fryingActive = !fryingActive; fryFood.visible = true; toast(fryingActive ? "Sedang menggoreng! Tekan Spasi untuk mengaduk" : "Kompor dimatikan"); };
 document.getElementById("btnPack").onclick = () => { mode = "bungkus"; rebuildTray3D(); };
 document.getElementById("btnDine").onclick = () => { mode = "dine"; rebuildTray3D(); };
 document.getElementById("payCash").onclick = () => pay("cash");
@@ -171,16 +199,18 @@ let last = performance.now();
   chef.userData.legR.rotation.x = -Math.sin(chef.userData.walk) * 0.6;
 
   if (fryingActive) {
-    cookPct = Math.min(100, cookPct + dt * 14);
+    cookPct = Math.min(100, cookPct + dt * 13);
     pan.position.x = -4.2 + Math.sin(now * 0.035) * 0.08;
     oil.position.x = pan.position.x;
     fryFood.position.x = pan.position.x;
     const c = new THREE.Color().setHSL(0.08 - (cookPct / 100) * 0.06, 0.85, 0.56 - (cookPct / 100) * 0.34);
     fryMat.color.copy(c);
-    document.getElementById("btnCook").textContent = `?? Goreng (${Math.round(cookPct)}%)`;
-    if (cookPct >= 100) { fryingActive = false; tray.push("Ayam Goreng"); rebuildTray3D(); cookPct = 0; fryFood.visible = false; showToast("Matang! Masuk ke nampan"); }
+    document.getElementById("mamaBar").style.width = cookPct + "%";
+    document.getElementById("mamaPct").textContent = Math.round(cookPct) + "%";
   } else {
     pan.position.x = -4.2; oil.position.x = -4.2;
+    document.getElementById("mamaBar").style.width = cookPct + "%";
+    document.getElementById("mamaPct").textContent = Math.round(cookPct) + "%";
   }
   if (flipAnim > 0) { flipAnim = Math.max(0, flipAnim - dt * 2.5); fryFood.rotation.x += dt * 18; fryFood.position.y = 1.28 + Math.sin(flipAnim * Math.PI) * 0.7; }
   updateSmokeParticles(smokeSys, new THREE.Vector3(pan.position.x, 1.25, -2.6), dt, fryingActive);
